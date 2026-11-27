@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import type { ListingFormState } from "@/components/ListingForm";
+import { APP_NAME } from "@/lib/config";
 import { getListingByEditToken, updateListing, uniqueSlug } from "@/lib/data";
 import { parseListingFormData, validateListingInput } from "@/lib/validation";
 
@@ -24,7 +25,7 @@ export async function updateOwnListingAction(
   const input = parseListingFormData(formData);
   const existing = await getListingByEditToken(token);
   if (!existing) {
-    return { errors: {}, values: input, formError: "This link no longer works. Ask Dhuri Tutors for a new one." };
+    return { errors: {}, values: input, formError: `This link no longer works. Ask ${APP_NAME} for a new one.` };
   }
 
   const result = validateListingInput(input);
@@ -44,7 +45,7 @@ export async function updateOwnListingAction(
       return {
         errors: {},
         values: input,
-        formError: "This listing is live, so consent can't be removed here. Contact Dhuri Tutors.",
+        formError: `This listing is live, so consent can't be removed here. Contact ${APP_NAME}.`,
       };
     }
     throw error;

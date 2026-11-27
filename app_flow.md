@@ -1,4 +1,4 @@
-# App Flow: Dhuri Tutors
+# App Flow: Mentor Bridge
 
 > Screens and user flows. Layout and visual style for each screen come from `design.md`.
 > V0 screens are built now; V1 screens are listed so the structure leaves room for them.
@@ -114,7 +114,7 @@ sequenceDiagram
   S2-->>P: Details, fees, timings
   P->>S2: Taps WhatsApp
   S2->>API: sendBeacon {slug, channel: whatsapp}
-  S2->>WA: Opens chat with "...found you on Dhuri Tutors (ref D12)..."
+  S2->>WA: Opens chat with "...found you on Mentor Bridge (ref D12)..."
   P->>WA: Sends message to teacher
 ```
 

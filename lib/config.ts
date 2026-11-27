@@ -4,7 +4,7 @@
  * checked against these lists; unknown values are ignored (rules.md §3).
  */
 
-export const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME ?? "Dhuri Tutors";
+export const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME ?? "Mentor Bridge";
 export const CITY = process.env.NEXT_PUBLIC_CITY ?? "Dhuri";
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 

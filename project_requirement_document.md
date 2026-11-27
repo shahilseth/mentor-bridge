@@ -1,4 +1,4 @@
-# Project Requirement Document: Dhuri Tutors
+# Project Requirement Document: Mentor Bridge
 
 > Working title. The app name is set in one place (`NEXT_PUBLIC_APP_NAME`) so it can change later.
 > Version: V0 (first release). Owner: Shahil Seth. Last updated: 2026-10-28.
@@ -57,7 +57,7 @@ Each feature lists what "done" means.
 - **Done when:** a shared link opens on a phone, shows a proper preview in WhatsApp, and displays all filled fields cleanly.
 
 ### F3. Contact buttons with tap counting
-- **WhatsApp** button opens a chat with a prefilled message that includes the listing's reference code, e.g. *"Namaste! I found Sharma Maths Classes on Dhuri Tutors (ref D12). I'd like to know about tuition batches and fees."*
+- **WhatsApp** button opens a chat with a prefilled message that includes the listing's reference code, e.g. *"Namaste! I found Sharma Maths Classes on Mentor Bridge (ref D12). I'd like to know about tuition batches and fees."*
 - **Call** button opens the phone dialler.
 - Each tap is recorded (listing, channel, time, anonymous visitor hash). Repeat taps by the same visitor on the same listing, channel and day count once.
 - Counting must never block the contact: if logging fails, the button still works.

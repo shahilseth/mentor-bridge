@@ -1,4 +1,4 @@
-# Design: Dhuri Tutors (PWA)
+# Design: Mentor Bridge (PWA)
 
 > Visual rules for every screen of the app: public pages, the parent request form, the teacher sign-up form, admin, and the installed PWA.
 > Claude Code: put the tokens in §3 into `app/globals.css` under `@theme`, and use only those tokens in components. No raw hex values in components.
@@ -293,14 +293,14 @@ Inline SVG line icons, 1.8–2.2px stroke, `currentColor`, 18–20px: mortarboar
 
 | Item | Value |
 |---|---|
-| `name` / `short_name` | "Dhuri Tutors" / "Dhuri Tutors" |
+| `name` / `short_name` | "Mentor Bridge" / "Mentor Bridge" |
 | `theme_color` | `#FFFFFF` (matches the white header, so the status bar blends in) |
 | `background_color` | `#F5F8FD` |
 | `display` | `standalone` |
 | `start_url` | `/?source=pwa` |
 | Icons | 192px and 512px PNG + 512px maskable: logo mark (mortarboard) white on `blue-700`, 20% safe padding for maskable; `apple-touch-icon` 180px |
 | Splash | Generated from `background_color` + icon; no custom splash images |
-| Install prompt | After the second visit or after a contact tap, show a dismissible bottom card: "Add Dhuri Tutors to your home screen" + secondary button "Add" + "Not now". Never on the first page view. Remember dismissal for 30 days (localStorage, try/catch) |
+| Install prompt | After the second visit or after a contact tap, show a dismissible bottom card: "Add Mentor Bridge to your home screen" + secondary button "Add" + "Not now". Never on the first page view. Remember dismissal for 30 days (localStorage, try/catch) |
 | Offline page | `/offline`: card with "You're offline. Teacher pages you opened recently are still available." + list of cached listing names. Service worker caches the shell, `/offline`, and the last 10 listing pages visited (network-first, cache fallback) |
 | Standalone mode | In `display-mode: standalone`, the header shows a back chevron on inner pages because there's no browser back button |
 | Open Graph image | 1200×630 generated per listing: white background, `tint` left stripe, logo top-left, name 64px/800 `ink`, subjects as `tint` tags, fee and area in `ink-2`. Used for WhatsApp link previews |

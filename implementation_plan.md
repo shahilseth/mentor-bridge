@@ -1,4 +1,4 @@
-# Implementation Plan: Dhuri Tutors
+# Implementation Plan: Mentor Bridge
 
 > Build order for Claude Code. Do phases in order; finish a phase's "Done when" checks before starting the next.
 > Task IDs here match `tracker.md`. Phases 0–6 = V0 (launch). Phases 7–8 = parent requests and teacher sign-up (new scope, owner go-ahead 2026-11-09 — see `tracker.md` Decisions log; wait for an explicit "start building" before beginning). Phases 9–10 = V1 (photos; teacher stats and reminders). Phase 11 = V2 (only after the owner decides).

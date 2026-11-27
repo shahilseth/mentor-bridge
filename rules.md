@@ -1,4 +1,4 @@
-# Rules for Claude Code: Dhuri Tutors
+# Rules for Claude Code: Mentor Bridge
 
 > These rules apply to every session. If a rule conflicts with a request in chat, follow the request and record the change in `tracker.md` → Decisions log.
 

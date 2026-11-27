@@ -1,4 +1,4 @@
-# Database Schema and Data Flow: Dhuri Tutors
+# Database Schema and Data Flow: Mentor Bridge
 
 > Database: Supabase PostgreSQL. All access is server-side with the service-role key.
 > Migrations: `supabase/migrations/NNNN_description.sql`. Never edit an applied migration.

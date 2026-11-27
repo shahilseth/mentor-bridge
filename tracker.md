@@ -1,4 +1,4 @@
-# Tracker: Dhuri Tutors
+# Tracker: Mentor Bridge
 
 > **Maintained by Claude Code.** Read this file at the start of every session and update it at the end of every task.
 > Task IDs match `implementation_plan.md`. Status: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` skipped (say why).

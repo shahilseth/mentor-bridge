@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { APP_NAME } from "@/lib/config";
 import type { JoinDraft } from "@/lib/types";
 import ListingPreview from "./ListingPreview";
 import StepBackLink from "./StepBackLink";
@@ -58,7 +59,7 @@ export default function JoinStepReview({
           className="mt-0.5 h-5 w-5 accent-blue-700"
         />
         <span className="text-[15px] text-ink">
-          I agree to be listed publicly on Dhuri Tutors with these details.
+          I agree to be listed publicly on {APP_NAME} with these details.
         </span>
       </label>
 

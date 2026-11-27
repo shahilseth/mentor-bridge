@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback } from "react";
+import { APP_NAME } from "@/lib/config";
 import { parseStep } from "@/lib/stepForm";
 import type { RequestDraft } from "@/lib/types";
 import { useStepDraft } from "@/lib/useStepDraft";
@@ -48,7 +49,7 @@ const emptyDraft: RequestDraft = {
 };
 
 const WHATS_NEXT_POINTS = [
-  "We send your request straight to the Dhuri Tutors admin on WhatsApp.",
+  `We send your request straight to the ${APP_NAME} admin on WhatsApp.`,
   "We match it to teachers who teach that class, subject and area.",
   "You'll hear back on WhatsApp within 24 hours.",
 ];

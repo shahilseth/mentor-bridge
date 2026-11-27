@@ -1,4 +1,4 @@
-# Dhuri Tutors
+# Mentor Bridge
 
 A directory of tuition teachers and academies in Dhuri. Parents search by subject, class and area, then contact a teacher directly on WhatsApp or by phone. See `project_requirement_document.md` for the full brief and `design.md` for the look.
 
