@@ -23,53 +23,155 @@ export type ConfigGroup = {
   options: ConfigOption[];
 };
 
-/** Classes a listing can teach. Grouped for <optgroup>; each class is its own value. */
-export const CLASSES: ConfigGroup[] = [
+/** A class/exam option. `key` is stored in the database (listings.classes); labels can change freely. */
+export type LevelOption = {
+  key: string;
+  label: string;
+  /** Shorter label for compact listing summaries (lib/format.ts levelsSummary). Defaults to `label`. */
+  short: string;
+};
+
+export type LevelGroup = {
+  key: string;
+  label: string;
+  options: LevelOption[];
+};
+
+function lvl(key: string, label: string, short?: string): LevelOption {
+  return { key, label, short: short ?? label };
+}
+
+/**
+ * Class/exam options a listing can be tagged with (CR1, replacing the old flat CLASSES
+ * list). Grouped under <optgroup>-friendly headings; order here is the display order
+ * everywhere (public filter, home quick buttons, listing summaries, admin form).
+ */
+export const LEVEL_GROUPS: LevelGroup[] = [
   {
-    group: "School",
+    key: "school",
+    label: "School",
     options: [
-      { value: "nursery", label: "Nursery" },
-      { value: "lkg", label: "LKG" },
-      { value: "ukg", label: "UKG" },
-      { value: "1", label: "Class 1" },
-      { value: "2", label: "Class 2" },
-      { value: "3", label: "Class 3" },
-      { value: "4", label: "Class 4" },
-      { value: "5", label: "Class 5" },
-      { value: "6", label: "Class 6" },
-      { value: "7", label: "Class 7" },
-      { value: "8", label: "Class 8" },
-      { value: "9", label: "Class 9" },
-      { value: "10", label: "Class 10" },
-      { value: "11", label: "Class 11" },
-      { value: "12", label: "Class 12" },
+      lvl("nursery_kg", "Nursery / KG", "Nursery/KG"),
+      lvl("c1", "Class 1"),
+      lvl("c2", "Class 2"),
+      lvl("c3", "Class 3"),
+      lvl("c4", "Class 4"),
+      lvl("c5", "Class 5"),
+      lvl("c6", "Class 6"),
+      lvl("c7", "Class 7"),
+      lvl("c8", "Class 8"),
+      lvl("c9", "Class 9"),
+      lvl("c10", "Class 10"),
+      lvl("c11", "Class 11"),
+      lvl("c12", "Class 12"),
     ],
   },
   {
-    group: "Entrance and competitive exams",
+    key: "college",
+    label: "College",
     options: [
-      { value: "jee", label: "JEE" },
-      { value: "neet", label: "NEET" },
-      { value: "nda", label: "NDA" },
-      { value: "jnv-sainik", label: "Navodaya / Sainik School entrance" },
-      { value: "ssc", label: "SSC" },
-      { value: "banking", label: "Banking exams" },
-      { value: "punjab-govt", label: "Punjab govt exams (Police, PSSSB, Patwari)" },
-      { value: "army", label: "Army / Agniveer" },
-      { value: "ielts-pte", label: "IELTS / PTE" },
+      lvl("bcom", "B.Com"),
+      lvl("ba", "BA"),
+      lvl("bsc_nonmed", "B.Sc Non-Medical", "B.Sc NM"),
+      lvl("bsc_med", "B.Sc Medical", "B.Sc Med"),
+      lvl("bca", "BCA"),
+      lvl("bba", "BBA"),
+      lvl("btech", "B.Tech"),
+      lvl("nursing", "Nursing (B.Sc / GNM)", "Nursing"),
+      lvl("pg", "Postgraduate (MA / M.Sc / M.Com)", "PG"),
     ],
   },
   {
-    group: "College",
+    key: "entrance",
+    label: "Entrance exams (after 12th)",
     options: [
-      { value: "bcom", label: "B.Com" },
-      { value: "ba", label: "BA" },
-      { value: "bsc", label: "B.Sc" },
-      { value: "bca", label: "BCA" },
-      { value: "other-college", label: "Other college course" },
+      lvl("jee", "JEE (Main / Advanced)", "JEE"),
+      lvl("neet", "NEET-UG", "NEET"),
+      lvl("cuet", "CUET-UG", "CUET"),
+      lvl("nursing_entrance", "Nursing entrance"),
     ],
+  },
+  {
+    key: "central",
+    label: "Central govt jobs",
+    options: [
+      lvl("upsc", "UPSC (IAS / IPS)", "UPSC"),
+      lvl("ssc", "SSC (CGL / CHSL / MTS)", "SSC"),
+    ],
+  },
+  {
+    key: "punjab",
+    label: "Punjab govt jobs",
+    options: [
+      lvl("ppsc", "PPSC PCS", "PPSC"),
+      lvl("psssb", "PSSSB (Clerk / Patwari / Sr. Assistant)", "PSSSB"),
+      lvl("pb_police", "Punjab Police (Constable / SI)", "Punjab Police"),
+      lvl("pspcl", "PSPCL / PSTCL"),
+    ],
+  },
+  {
+    key: "banking",
+    label: "Banking",
+    options: [
+      lvl("bank", "Bank PO / Clerk (IBPS, SBI)", "Bank PO/Clerk"),
+      lvl("rbi_grade_b", "RBI / NABARD Grade B", "RBI Grade B"),
+    ],
+  },
+  {
+    key: "railway",
+    label: "Railway",
+    options: [
+      lvl("rrb_ntpc", "RRB NTPC"),
+      lvl("rrb_group_d", "RRB Group D"),
+      lvl("rrb_alp", "RRB ALP / Technician", "RRB ALP"),
+    ],
+  },
+  {
+    key: "defence",
+    label: "Army & defence",
+    options: [
+      lvl("agniveer", "Agniveer (Army / Navy / Air Force)", "Agniveer"),
+      lvl("nda_cds", "NDA / CDS / AFCAT", "NDA/CDS"),
+      lvl("ssc_gd", "SSC GD / CAPF Constable", "SSC GD"),
+    ],
+  },
+  {
+    key: "teaching",
+    label: "Teaching exams",
+    options: [
+      lvl("tet", "CTET / PSTET", "CTET/PSTET"),
+      lvl("master_cadre", "Master Cadre / Lecturer Cadre", "Master Cadre"),
+      lvl("ugc_net", "UGC NET"),
+    ],
+  },
+  {
+    key: "abroad",
+    label: "Study abroad",
+    options: [lvl("ielts", "IELTS"), lvl("pte", "PTE")],
   },
 ];
+
+export function allLevelKeys(): string[] {
+  return LEVEL_GROUPS.flatMap((g) => g.options.map((o) => o.key));
+}
+
+export function levelByKey(key: string): LevelOption | undefined {
+  for (const group of LEVEL_GROUPS) {
+    const option = group.options.find((o) => o.key === key);
+    if (option) return option;
+  }
+  return undefined;
+}
+
+/** The group with this *group* key, e.g. "punjab" -> the "Punjab govt jobs" group. */
+export function groupByKey(groupKey: string): LevelGroup | undefined {
+  return LEVEL_GROUPS.find((g) => g.key === groupKey);
+}
+
+/** The group that owns this *option* key, e.g. "c10" or "jee" -> their parent group. */
+export function groupOfLevel(key: string): LevelGroup | undefined {
+  return LEVEL_GROUPS.find((g) => g.options.some((o) => o.key === key));
+}
 
 /** Subjects a listing can teach. Grouped for <optgroup>. */
 export const SUBJECTS: ConfigGroup[] = [
@@ -171,21 +273,19 @@ const SENIOR_SECONDARY_SUBJECTS = [
  * has picked their classes, instead of showing every subject for every class.
  */
 export const CLASS_SUBJECTS: Record<string, string[]> = {
-  nursery: PRE_PRIMARY_SUBJECTS,
-  lkg: PRE_PRIMARY_SUBJECTS,
-  ukg: PRE_PRIMARY_SUBJECTS,
-  "1": PRIMARY_SUBJECTS,
-  "2": PRIMARY_SUBJECTS,
-  "3": PRIMARY_SUBJECTS,
-  "4": PRIMARY_SUBJECTS,
-  "5": PRIMARY_SUBJECTS,
-  "6": MIDDLE_SUBJECTS,
-  "7": MIDDLE_SUBJECTS,
-  "8": MIDDLE_SUBJECTS,
-  "9": SECONDARY_SUBJECTS,
-  "10": SECONDARY_SUBJECTS,
-  "11": SENIOR_SECONDARY_SUBJECTS,
-  "12": SENIOR_SECONDARY_SUBJECTS,
+  nursery_kg: PRE_PRIMARY_SUBJECTS,
+  c1: PRIMARY_SUBJECTS,
+  c2: PRIMARY_SUBJECTS,
+  c3: PRIMARY_SUBJECTS,
+  c4: PRIMARY_SUBJECTS,
+  c5: PRIMARY_SUBJECTS,
+  c6: MIDDLE_SUBJECTS,
+  c7: MIDDLE_SUBJECTS,
+  c8: MIDDLE_SUBJECTS,
+  c9: SECONDARY_SUBJECTS,
+  c10: SECONDARY_SUBJECTS,
+  c11: SENIOR_SECONDARY_SUBJECTS,
+  c12: SENIOR_SECONDARY_SUBJECTS,
 };
 
 const SCHOOL_SUBJECT_OPTIONS = SUBJECTS.find((g) => g.group === "School subjects")!.options;

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { getMatchCount } from "@/app/request/actions";
-import { BOARDS, CLASSES, MODES, SUBJECTS } from "@/lib/config";
+import { BOARDS, LEVEL_GROUPS, MODES, SUBJECTS } from "@/lib/config";
 import { modeLabel } from "@/lib/format";
 import type { RequestDraft } from "@/lib/types";
 import OptionBox from "./OptionBox";
@@ -61,7 +61,7 @@ export default function RequestStepWhat({
 
   function matchHref(): string {
     const params = new URLSearchParams();
-    if (draft.class) params.set("class", draft.class);
+    if (draft.class) params.set("level", draft.class);
     if (draft.mode) params.set("mode", draft.mode);
     // The public search page only takes one subject; only pass one through when that's unambiguous.
     if (!draft.all_subjects && draft.subjects.length === 1) params.set("subject", draft.subjects[0]);
@@ -90,10 +90,10 @@ export default function RequestStepWhat({
           className={selectClass}
         >
           <option value="">Choose a class</option>
-          {CLASSES.map((group) => (
-            <optgroup key={group.group} label={group.group}>
+          {LEVEL_GROUPS.map((group) => (
+            <optgroup key={group.key} label={group.label}>
               {group.options.map((option) => (
-                <option key={option.value} value={option.value}>
+                <option key={option.key} value={option.key}>
                   {option.label}
                 </option>
               ))}

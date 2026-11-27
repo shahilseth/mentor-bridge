@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { createRequestAction } from "@/app/request/actions";
-import { areaLabel, classesText, feeText, modeLabel, subjectLabel, timingLabel } from "@/lib/format";
+import { areaLabel, feeText, levelsSummary, modeLabel, subjectLabel, timingLabel } from "@/lib/format";
 import type { RequestDraft } from "@/lib/types";
 import StepBackLink from "./StepBackLink";
 
@@ -113,7 +113,7 @@ export default function RequestStepSend({
         title="What"
         editHref="/request?step=1"
         rows={[
-          { label: "Class", value: draft.class ? classesText([draft.class]) : "Not set" },
+          { label: "Class", value: draft.class ? levelsSummary([draft.class]) : "Not set" },
           {
             label: "Subjects",
             value: draft.all_subjects ? "All subjects" : draft.subjects.map(subjectLabel).join(", ") || "Not set",

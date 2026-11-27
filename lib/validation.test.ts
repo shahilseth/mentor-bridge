@@ -18,7 +18,7 @@ function validInput(overrides: Partial<ListingFormInput> = {}): ListingFormInput
     contact_person: "",
     phone: "9876543210",
     whatsapp: "",
-    teaching_entries: [{ track: "school", classes: ["9", "10"], subjects: ["maths"] }],
+    teaching_entries: [{ track: "school", classes: ["c9", "c10"], subjects: ["maths"] }],
     boards: ["PSEB"],
     modes: ["home"],
     area: "bamal",
@@ -154,7 +154,7 @@ describe("validateListingInput: empty arrays", () => {
     const result = validateListingInput(
       validInput({
         teaching_entries: [
-          { track: "school", classes: ["9", "10"], subjects: ["maths"] },
+          { track: "school", classes: ["c9", "c10"], subjects: ["maths"] },
           { track: "skill", classes: [], subjects: ["coding"] },
         ],
       }),
@@ -162,7 +162,7 @@ describe("validateListingInput: empty arrays", () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.value.subjects.sort()).toEqual(["coding", "maths"]);
-      expect(result.value.classes).toEqual(["9", "10"]);
+      expect(result.value.classes).toEqual(["c9", "c10"]);
     }
   });
 
@@ -188,7 +188,7 @@ describe("validateListingInput: empty arrays", () => {
 describe("validateListingInput: invalid list values", () => {
   it("rejects a teaching-list entry with a subject not in lib/config.ts", () => {
     const result = validateListingInput(
-      validInput({ teaching_entries: [{ track: "school", classes: ["9"], subjects: ["astrology"] }] }),
+      validInput({ teaching_entries: [{ track: "school", classes: ["c9"], subjects: ["astrology"] }] }),
     );
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.errors.teaching_entries).toBeDefined();
@@ -253,7 +253,7 @@ describe("validateListingInput: other fields", () => {
 
 function validAdultRequest(overrides: Partial<RequestFormInput> = {}): RequestFormInput {
   return {
-    class: "10",
+    class: "c10",
     subjects: ["maths"],
     all_subjects: "",
     board: "",
@@ -405,8 +405,8 @@ describe("validateRequestInput: other fields", () => {
 });
 
 describe("validateTeachingEntries", () => {
-  const schoolEntry: TeachingEntry = { track: "school", classes: ["9", "10"], subjects: ["maths"] };
-  const examEntry: TeachingEntry = { track: "exam", classes: ["jee"], subjects: ["physics", "quant"] };
+  const schoolEntry: TeachingEntry = { track: "school", classes: ["c9", "c10"], subjects: ["maths"] };
+  const examEntry: TeachingEntry = { track: "entrance", classes: ["jee"], subjects: ["physics", "quant"] };
   const skillEntry: TeachingEntry = { track: "skill", classes: [], subjects: ["coding"] };
 
   it("accepts one valid entry per track", () => {
@@ -445,12 +445,22 @@ describe("validateTeachingEntries", () => {
   });
 
   it("accepts a school entry with a non-contiguous combination of classes", () => {
-    const result = validateTeachingEntries([{ ...schoolEntry, classes: ["1", "5", "8"] }]);
+    const result = validateTeachingEntries([{ ...schoolEntry, classes: ["c1", "c5", "c8"] }]);
     expect(result.ok).toBe(true);
   });
 
   it("rejects a skill entry that has classes", () => {
-    const result = validateTeachingEntries([{ ...skillEntry, classes: ["9"] }]);
+    const result = validateTeachingEntries([{ ...skillEntry, classes: ["c9"] }]);
+    expect(result.ok).toBe(false);
+  });
+
+  it("rejects an entry whose classes don't belong to its track's group", () => {
+    const result = validateTeachingEntries([{ ...examEntry, classes: ["psssb"] }]);
+    expect(result.ok).toBe(false);
+  });
+
+  it("rejects an entry with an unknown track", () => {
+    const result = validateTeachingEntries([{ ...schoolEntry, track: "made-up" as TeachingEntry["track"] }]);
     expect(result.ok).toBe(false);
   });
 });
@@ -458,12 +468,12 @@ describe("validateTeachingEntries", () => {
 describe("teachingEntriesUnion", () => {
   it("unions and dedupes subjects and classes across entries", () => {
     const entries: TeachingEntry[] = [
-      { track: "school", classes: ["9", "10"], subjects: ["maths"] },
-      { track: "school", classes: ["10", "11"], subjects: ["maths", "science"] },
+      { track: "school", classes: ["c9", "c10"], subjects: ["maths"] },
+      { track: "school", classes: ["c10", "c11"], subjects: ["maths", "science"] },
       { track: "skill", classes: [], subjects: ["coding"] },
     ];
     const union = teachingEntriesUnion(entries);
-    expect(union.classes.sort()).toEqual(["10", "11", "9"].sort());
+    expect(union.classes.sort()).toEqual(["c10", "c11", "c9"].sort());
     expect(union.subjects.sort()).toEqual(["coding", "maths", "science"].sort());
   });
 
@@ -482,7 +492,7 @@ function validJoinInput(overrides: Partial<JoinFormInput> = {}): JoinFormInput {
     area: "bamal",
     area_other: "",
     address: "",
-    teaching_entries: [{ track: "school", classes: ["9", "10"], subjects: ["maths"] }],
+    teaching_entries: [{ track: "school", classes: ["c9", "c10"], subjects: ["maths"] }],
     boards: ["PSEB"],
     modes: ["home"],
     serves_areas: [],

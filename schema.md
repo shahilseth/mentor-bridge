@@ -82,7 +82,7 @@ erDiagram
 | phone | text | no | | 10 digits, no country code |
 | whatsapp | text | yes | | 10 digits; null = same as phone |
 | subjects | text[] | no | `'{}'` | Values from `lib/config.ts` |
-| classes | text[] | no | `'{}'` | e.g. `{"9","10","jee"}`. Values from `lib/config.ts` CLASSES (stable lowercase `value`s, never renamed once data exists) |
+| classes | text[] | no | `'{}'` | e.g. `{"c9","c10","jee"}`. Values from `lib/config.ts` LEVEL_GROUPS — one of 10 grouped categories (School, College, Entrance exams, Central/Punjab govt jobs, Banking, Railway, Army & defence, Teaching exams, Study abroad); each option's `key` is stable, never renamed once data exists (CR1) |
 | boards | text[] | no | `'{}'` | `PSEB`, `CBSE`, `ICSE` |
 | modes | text[] | no | `'{}'` | `academy`, `home`, `online` |
 | area | text | no | | Locality from config list (`lib/config.ts` AREAS — Dhuri town plus nearby villages, see implementation_plan.md P0.9) |
@@ -177,14 +177,14 @@ New index: GIN on `serves_areas` (array-contains search, same pattern as `subjec
 
 ### `teaching_entries`
 
-One row per "add to teaching list" entry in the `/join` form and the admin listing form's shared teaching-list component (`school` / `exam` / `skill` tabs).
+One row per "add to teaching list" entry in the `/join` form and the admin listing form's shared teaching-list component. CR1 (migration `0005`) widened `track` from 3 values to one per `lib/config.ts` LEVEL_GROUPS group, plus `skill` (which has no class/exam dimension — it pairs straight with the "Skills and extra classes" SUBJECTS group).
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
 | id | uuid | no | `gen_random_uuid()` | PK |
 | listing_id | uuid | no | | FK → `listings.id`, `on delete cascade` |
-| track | text | no | | `check (track in ('school','exam','skill'))` |
-| classes | text[] | no | `'{}'` | Class range, only meaningful for `track = 'school'` |
+| track | text | no | | `check (track in ('school','college','entrance','central','punjab','banking','railway','defence','teaching','abroad','skill'))` |
+| classes | text[] | no | `'{}'` | The entry's picked LEVEL_GROUPS option keys, all from the same group as `track`; empty for `track = 'skill'` |
 | subjects | text[] | no | `'{}'` | |
 | sort | integer | no | `0` | Display order within the teaching list |
 
@@ -202,7 +202,7 @@ One row per `/request` submission. No foreign key to `listings` — a request is
 | name | text | no | | Name of the adult being contacted — the requester themselves if `is_adult`, otherwise their parent |
 | student_name | text | yes | | Student's first name; set only when not `is_adult` |
 | phone | text | no | | The same adult's 10-digit mobile (their own, or the parent's) |
-| class | text | yes | | Value from `lib/config.ts` CLASSES |
+| class | text | yes | | Value from `lib/config.ts` LEVEL_GROUPS |
 | subjects | text[] | no | `'{}'` | |
 | all_subjects | boolean | no | `false` | "All subjects for this class" |
 | board | text | yes | | |
@@ -240,16 +240,22 @@ Unchanged from the original V1 draft; now created by Phase 8 (not Phase 7) since
 ### 4.1 Search (read)
 
 ```
-Parent submits filters (GET /?subject=Maths&class=10&area=...&mode=...&q=...)
+Parent submits filters (GET /?subject=Maths&level=c10&area=...&mode=...&q=...)
   → app/page.tsx validates each param against lib/config.ts lists (unknown values ignored)
+     level is either an option key ("c10") or "group:<groupKey>" ("group:punjab");
+     picking a group outside school/college drops the subject param server-side
   → data.searchListings(filters)
       select * from listings
       where published and city = :CITY
-        and subjects @> {:subject} and classes @> {:class} and modes @> {:mode} and area = :area
+        and subjects @> {:subject} and modes @> {:mode} and area = :area
+        and (classes @> {:level}  -- single option key
+             or classes && {:groupOptionKeys})  -- "group:<key>": any option in that group
         and (name ilike %q% or contact_person ilike %q% or about ilike %q%)   -- q cleaned to letters/digits/spaces
       order by last_verified_at desc nulls last, name
   → server renders result cards
 ```
+
+`data.getLevelCounts()` (CR1 §4) does a second, simple `select classes` over published listings and tallies counts per option key and per group in application code — used to hide empty options/groups from the filter and to size the home page's quick-link row (§4.5 below).
 
 ### 4.2 Listing page (read)
 
@@ -322,5 +328,6 @@ Admin taps Approve on A2 → approveSignupAction(id)
 | `0002_requests_teacher_signup.sql` | `teaching_entries`, `requests`, `edit_tokens` tables; new `listings` columns (`serves_areas`, `area_other`, `experience_years`, `qualification_level`, `qualification`, `languages`, `headline`, `source`) + GIN index on `serves_areas` | 7 (introduced here; `teaching_entries`/`edit_tokens` aren't used until Phase 8) |
 | `0003_requests_share_number_consent.sql` | `requests.share_number_consent` (admin-ticked, gates whether "Send to teacher" includes the parent's phone) | 7 |
 | `0004_signup_rejection.sql` | `listings.rejected_at` (set by the admin's "Reject" on a `/join` sign-up, so it stops reappearing in "New sign-ups") | 8 |
+| `0005_level_groups.sql` | Widens `teaching_entries.track`'s check constraint from 3 values to one per `lib/config.ts` LEVEL_GROUPS group, plus `skill` (CR1) | CR1 |
 
 `supabase/seed.sql` holds clearly fake sample listings (names starting with "Sample", phones `99999000xx`) and is run **only on the dev project**.

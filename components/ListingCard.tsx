@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Listing } from "@/lib/types";
-import { classesText, feeText, modeLabel, subjectLabel } from "@/lib/format";
+import { feeText, levelsSummary, modeLabel, subjectLabel } from "@/lib/format";
 
 const KIND_LABELS: Record<Listing["kind"], string> = {
   teacher: "Teacher",
@@ -10,7 +10,7 @@ const KIND_LABELS: Record<Listing["kind"], string> = {
 /** One result card on the home page (design.md §6 "Home and search" item 5). */
 export default function ListingCard({ listing }: { listing: Listing }) {
   const fee = feeText(listing.fee_min, listing.fee_max);
-  const classes = classesText(listing.classes);
+  const classes = levelsSummary(listing.classes);
   const modes = listing.modes.map(modeLabel).join(", ");
 
   return (

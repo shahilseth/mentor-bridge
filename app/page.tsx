@@ -1,7 +1,7 @@
 import Link from "next/link";
 import ListingCard from "@/components/ListingCard";
-import { AREAS, CITY, CLASSES, MODES, SUBJECTS } from "@/lib/config";
-import { searchListings } from "@/lib/data";
+import { AREAS, CITY, LEVEL_GROUPS, MODES, SUBJECTS, groupByKey, groupOfLevel, levelByKey } from "@/lib/config";
+import { getLevelCounts, searchListings } from "@/lib/data";
 import { modeLabel } from "@/lib/format";
 import type { SearchFilters } from "@/lib/types";
 
@@ -9,27 +9,51 @@ export const dynamic = "force-dynamic";
 
 const SUBJECT_OPTIONS = SUBJECTS.flatMap((g) => g.options).filter((o) => o.value !== "all");
 const SUBJECT_VALUES = new Set(SUBJECT_OPTIONS.map((o) => o.value));
-const CLASS_VALUES = new Set(CLASSES.flatMap((g) => g.options.map((o) => o.value)));
 const AREA_VALUES = new Set(AREAS.flatMap((g) => g.options.map((o) => o.value)));
 
 // design.md §6 "Home and search": "First 4 popular subjects + 'More'".
 const POPULAR_SUBJECTS = ["maths", "science", "english", "punjabi"];
 
+// CR1 §4: picking one of these groups means the exam/job implies the subjects, so the
+// subject filter no longer applies. School and college keep the subject filter active.
+const EXAM_LIKE_GROUP_KEYS = new Set(["entrance", "central", "punjab", "banking", "railway", "defence", "teaching", "abroad"]);
+
+// CR1 §5: the home page's second quick-link row excludes these two.
+const QUICK_ROW_EXCLUDED_GROUPS = new Set(["school", "college"]);
+
 function pick(value: string | string[] | undefined): string | undefined {
   return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
+/** A valid `level` param is either a known option key, or "group:<groupKey>" for a known group. */
+function parseLevel(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  if (raw.startsWith("group:")) {
+    return groupByKey(raw.slice("group:".length)) ? raw : undefined;
+  }
+  return levelByKey(raw) ? raw : undefined;
+}
+
+function levelGroupKey(level: string | undefined): string | undefined {
+  if (!level) return undefined;
+  if (level.startsWith("group:")) return level.slice("group:".length);
+  return groupOfLevel(level)?.key;
+}
+
 /** Keeps only values from lib/config.ts lists; unknown values are ignored (rules.md §3). */
 function parseFilters(params: Record<string, string | string[] | undefined>): SearchFilters {
-  const subject = pick(params.subject);
-  const classParam = pick(params.class);
+  const level = parseLevel(pick(params.level));
+  const ignoreSubject = EXAM_LIKE_GROUP_KEYS.has(levelGroupKey(level) ?? "");
+
+  const subjectRaw = pick(params.subject);
+  const subject = !ignoreSubject && subjectRaw && SUBJECT_VALUES.has(subjectRaw) ? subjectRaw : undefined;
   const area = pick(params.area);
   const mode = pick(params.mode);
   const q = pick(params.q)?.replace(/[^a-zA-Z0-9 ]/g, "").trim();
 
   return {
-    subject: subject && SUBJECT_VALUES.has(subject) ? subject : undefined,
-    class: classParam && CLASS_VALUES.has(classParam) ? classParam : undefined,
+    subject,
+    level,
     area: area && AREA_VALUES.has(area) ? area : undefined,
     mode: mode && MODES.includes(mode) ? mode : undefined,
     q: q || undefined,
@@ -39,7 +63,7 @@ function parseFilters(params: Record<string, string | string[] | undefined>): Se
 /** A link that keeps every current filter except `subject`, which it sets (or clears). No JS needed. */
 function subjectHref(filters: SearchFilters, subject: string | undefined): string {
   const params = new URLSearchParams();
-  if (filters.class) params.set("class", filters.class);
+  if (filters.level) params.set("level", filters.level);
   if (filters.area) params.set("area", filters.area);
   if (filters.mode) params.set("mode", filters.mode);
   if (filters.q) params.set("q", filters.q);
@@ -81,9 +105,23 @@ export default async function Home({
 }) {
   const params = await searchParams;
   const filters = parseFilters(params);
-  const listings = await searchListings(filters);
+  const [listings, levelCounts] = await Promise.all([searchListings(filters), getLevelCounts()]);
   const hasFilters = Object.values(filters).some(Boolean);
   const otherSubjects = SUBJECT_OPTIONS.filter((o) => !POPULAR_SUBJECTS.includes(o.value));
+
+  // CR1 §4: only options (and groups) with at least one published listing are offered,
+  // each showing its count; a group with 2+ visible options also gets an "All <group>" option.
+  const visibleGroups = LEVEL_GROUPS.map((group) => ({
+    group,
+    options: group.options.filter((o) => (levelCounts.optionCounts[o.key] ?? 0) > 0),
+  })).filter((g) => g.options.length > 0);
+
+  // CR1 §5: up to 3 groups (excluding school/college) with the most published listings.
+  const quickGroups = LEVEL_GROUPS.filter(
+    (g) => !QUICK_ROW_EXCLUDED_GROUPS.has(g.key) && (levelCounts.groupCounts[g.key] ?? 0) > 0,
+  )
+    .sort((a, b) => (levelCounts.groupCounts[b.key] ?? 0) - (levelCounts.groupCounts[a.key] ?? 0))
+    .slice(0, 3);
 
   return (
     <div className="mx-auto max-w-[42rem] px-4 py-6 md:px-6">
@@ -129,6 +167,20 @@ export default async function Home({
         </details>
       </div>
 
+      {quickGroups.length > 0 && (
+        <div className="mt-2 flex flex-wrap items-start gap-2">
+          {quickGroups.map((group) => {
+            const value = `group:${group.key}`;
+            const active = filters.level === value;
+            return (
+              <Link key={group.key} href={`/?level=${value}`} className={chipClass(active)}>
+                {group.label}
+              </Link>
+            );
+          })}
+        </div>
+      )}
+
       <form
         id="filters"
         method="get"
@@ -137,14 +189,19 @@ export default async function Home({
         <input type="hidden" name="subject" value={filters.subject ?? ""} />
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Class">
-            <select name="class" defaultValue={filters.class ?? ""} className={selectClass}>
-              <option value="">All classes</option>
-              {CLASSES.map((group) => (
-                <optgroup key={group.group} label={group.group}>
-                  {group.options.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
+          <Field label="Class / Exam">
+            <select name="level" defaultValue={filters.level ?? ""} className={selectClass}>
+              <option value="">All classes and exams</option>
+              {visibleGroups.map(({ group, options }) => (
+                <optgroup key={group.key} label={group.label}>
+                  {options.length > 1 && (
+                    <option value={`group:${group.key}`}>
+                      All {group.label} ({levelCounts.groupCounts[group.key] ?? 0})
+                    </option>
+                  )}
+                  {options.map((option) => (
+                    <option key={option.key} value={option.key}>
+                      {option.label} ({levelCounts.optionCounts[option.key] ?? 0})
                     </option>
                   ))}
                 </optgroup>

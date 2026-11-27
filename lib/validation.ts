@@ -3,7 +3,18 @@
  * can run the same on the client's first check and the server's real one
  * (rules.md §4: every write is validated server-side regardless of the client).
  */
-import { AREAS, BOARDS, CLASSES, LANGUAGES, MODES, OTHER_AREA, QUALIFICATIONS, SUBJECTS, TIMINGS } from "./config";
+import {
+  AREAS,
+  BOARDS,
+  LANGUAGES,
+  MODES,
+  OTHER_AREA,
+  QUALIFICATIONS,
+  SUBJECTS,
+  TIMINGS,
+  allLevelKeys,
+  groupByKey,
+} from "./config";
 import type { JoinDraft, Listing, ListingKind, RequestDraft, TeachingEntry } from "./types";
 
 export type ListingFormInput = {
@@ -56,7 +67,7 @@ export type ValidationResult =
   | { ok: true; value: ValidatedListingFields }
   | { ok: false; errors: ListingFormErrors };
 
-const classValues = new Set(CLASSES.flatMap((g) => g.options.map((o) => o.value)));
+const classValues = new Set(allLevelKeys());
 const subjectValues = new Set(SUBJECTS.flatMap((g) => g.options.map((o) => o.value)));
 const boardValues = new Set(BOARDS);
 const modeValues = new Set(MODES);
@@ -470,9 +481,10 @@ export const emptyRequestFormInput: RequestFormInput = {
 
 /**
  * Shared by /join (P8.6) and the admin listing form (P8.8) — both build a listing from a
- * `TeachingEntry[]` via components/TeachingList.tsx (app_flow.md J2, schema.md §3). "College"
- * classes aren't reachable here: `teaching_entries.track` is constrained to school/exam/skill
- * (migration 0002), owner-confirmed 2026-11-10.
+ * `TeachingEntry[]` via components/TeachingList.tsx (app_flow.md J2, schema.md §3). CR1:
+ * `track` is one value per `lib/config.ts` LEVEL_GROUPS group ("school", "punjab", ...),
+ * plus "skill" (no class/exam dimension at all — a separate SUBJECTS group). Migration
+ * 0005 widens teaching_entries.track to this set.
  */
 export function validateTeachingEntries(
   entries: TeachingEntry[],
@@ -486,16 +498,15 @@ export function validateTeachingEntries(
 
     if (entry.track === "skill") {
       if (entry.classes.length > 0) return { ok: false, error: "A skills entry doesn't take a class." };
-    } else if (entry.track === "exam") {
-      if (entry.classes.length === 0 || !entry.classes.every((c) => classValues.has(c))) {
-        return { ok: false, error: "Each exam entry needs at least one exam from the list." };
-      }
-    } else if (entry.track === "school") {
-      if (entry.classes.length === 0 || !entry.classes.every((c) => classValues.has(c))) {
-        return { ok: false, error: "Each school entry needs at least one class from the list." };
-      }
-    } else {
-      return { ok: false, error: "Each teaching list entry needs a valid track." };
+      continue;
+    }
+
+    const group = groupByKey(entry.track);
+    if (!group) return { ok: false, error: "Each teaching list entry needs a valid track." };
+
+    const groupKeys = new Set(group.options.map((o) => o.key));
+    if (entry.classes.length === 0 || !entry.classes.every((c) => groupKeys.has(c))) {
+      return { ok: false, error: `Each ${group.label} entry needs at least one option from the list.` };
     }
   }
 

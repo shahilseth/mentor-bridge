@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ago,
-  classesText,
   daysSince,
   feeText,
   intl,
   isStale,
   areaLabel,
+  levelsGrouped,
+  levelsSummary,
   modeLabel,
   requestOutreachMessage,
   requestSummary,
@@ -35,21 +36,43 @@ describe("feeText", () => {
   });
 });
 
-describe("classesText", () => {
-  it("collapses a continuous numeric range", () => {
-    expect(classesText(["9", "10", "11", "12"])).toBe("Class 9 to 12");
+describe("levelsSummary", () => {
+  it("collapses a continuous run of school classes into a range", () => {
+    expect(levelsSummary(["c9", "c10", "c11", "c12"])).toBe("Class 9–12");
   });
 
-  it("lists non-continuous numeric classes with commas", () => {
-    expect(classesText(["6", "8", "10"])).toBe("Class 6, 8, 10");
+  it("collapses nursery_kg plus a run of classes, keeping the short start label", () => {
+    expect(levelsSummary(["nursery_kg", "c1", "c2", "c3", "c4", "c5"])).toBe("Nursery/KG–Class 5");
   });
 
-  it("uses config labels for non-numeric classes", () => {
-    expect(classesText(["jee", "neet"])).toBe("JEE, NEET");
+  it("lists non-continuous school classes as separate segments", () => {
+    expect(levelsSummary(["c6", "c8", "c10"])).toBe("Class 6 · Class 8 · Class 10");
+  });
+
+  it("appends other groups' short labels in config order after the school range", () => {
+    expect(levelsSummary(["c9", "c10", "c11", "c12", "jee", "pb_police"])).toBe("Class 9–12 · JEE · Punjab Police");
+  });
+
+  it("joins options from the same non-school group individually", () => {
+    expect(levelsSummary(["jee", "neet"])).toBe("JEE · NEET");
   });
 
   it("returns an empty string for no classes", () => {
-    expect(classesText([])).toBe("");
+    expect(levelsSummary([])).toBe("");
+  });
+});
+
+describe("levelsGrouped", () => {
+  it("groups full labels under their group headings, skipping empty groups", () => {
+    expect(levelsGrouped(["c9", "c10", "jee", "pb_police"])).toEqual([
+      { group: "School", labels: ["Class 9", "Class 10"] },
+      { group: "Entrance exams (after 12th)", labels: ["JEE (Main / Advanced)"] },
+      { group: "Punjab govt jobs", labels: ["Punjab Police (Constable / SI)"] },
+    ]);
+  });
+
+  it("returns an empty array for no classes", () => {
+    expect(levelsGrouped([])).toEqual([]);
   });
 });
 
@@ -176,7 +199,7 @@ describe("requestSummary and requestWhatsappMessage", () => {
   it("lists class, subjects, mode and area in plain English", () => {
     expect(
       requestSummary({
-        classValue: "10",
+        classValue: "c10",
         subjects: ["maths", "science"],
         allSubjects: false,
         mode: "home",

@@ -1,4 +1,4 @@
-import { classesText, feeText, languageLabel, modeLabel } from "@/lib/format";
+import { feeText, languageLabel, levelsGrouped, modeLabel } from "@/lib/format";
 
 function Cell({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -59,7 +59,9 @@ export default function ListingDetailsSheet({
             </>
           }
         />
-        <Cell label="Classes" value={classesText(classes)} />
+        {levelsGrouped(classes).map((group) => (
+          <Cell key={group.group} label={group.group} value={group.labels.join(", ")} />
+        ))}
         {boards.length > 0 && <Cell label="Board" value={boards.join(", ")} />}
         {timings && <Cell label="Timings" value={timings} />}
       </DetailsCard>

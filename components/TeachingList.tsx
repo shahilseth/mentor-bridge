@@ -1,36 +1,45 @@
 "use client";
 
 import { useState } from "react";
-import { CLASSES, SUBJECTS, subjectsForClasses } from "@/lib/config";
-import { classesText, subjectLabel } from "@/lib/format";
+import { LEVEL_GROUPS, SUBJECTS, groupByKey, subjectsForClasses } from "@/lib/config";
+import { levelsSummary, subjectLabel } from "@/lib/format";
 import type { TeachingEntry, TeachingTrack } from "@/lib/types";
 import ChipToggle from "./ChipToggle";
 import SubjectPicker from "./SubjectPicker";
 
-// "College" (bcom/ba/bsc/bca/other-college) isn't offered here: teaching_entries.track is
-// constrained to school/exam/skill (migration 0002), owner-confirmed 2026-11-10 — see
-// tracker.md Blockers. Only the three groups below are reachable from this component.
-const SCHOOL_CLASSES = CLASSES.find((g) => g.group === "School")!.options;
-const EXAM_CLASSES = CLASSES.find((g) => g.group === "Entrance and competitive exams")!.options;
+const SCHOOL_GROUP = LEVEL_GROUPS.find((g) => g.key === "school")!;
+const SCHOOL_OPTIONS = SCHOOL_GROUP.options;
+// The other 9 LEVEL_GROUPS (college, entrance, central, punjab, banking, railway, defence,
+// teaching, abroad) — CR1 extends the teaching list to all of these, each getting the same
+// "pick options as chips, pair with subjects" panel as School used to be the only one to get.
+const OTHER_LEVEL_GROUPS = LEVEL_GROUPS.filter((g) => g.key !== "school");
 const EXAM_PREP_SUBJECTS = SUBJECTS.find((g) => g.group === "Exam preparation")!.options;
 const SKILL_SUBJECTS = SUBJECTS.find((g) => g.group === "Skills and extra classes")!.options;
 
+// Every non-school LEVEL_GROUPS track shares one generic subject pool — academic subjects
+// (a JEE tutor needs Physics/Maths) plus exam-prep ones (a Punjab Police tutor needs
+// Reasoning/GK) — since CR1 doesn't define per-group subject lists.
+const OTHER_SUBJECT_POOL = [...subjectsForClasses(SCHOOL_OPTIONS.map((o) => o.key)), ...EXAM_PREP_SUBJECTS];
+
 const TABS: { track: TeachingTrack; label: string }[] = [
-  { track: "school", label: "School" },
-  { track: "exam", label: "Entrance and competitive exams" },
+  ...LEVEL_GROUPS.map((g) => ({ track: g.key as TeachingTrack, label: g.label })),
   { track: "skill", label: "Skills and activities" },
 ];
 
 function entrySummary(entry: TeachingEntry): string {
   const subjects = entry.subjects.map(subjectLabel).join(", ") || "No subjects";
   if (entry.track === "skill") return `Skills: ${subjects}`;
-  if (entry.track === "exam") return `Exam: ${classesText(entry.classes)} — ${subjects}`;
-  return `School: ${classesText(entry.classes)} — ${subjects}`;
+  const group = groupByKey(entry.track);
+  const prefix = group ? group.label : entry.track;
+  return `${prefix}: ${levelsSummary(entry.classes)} — ${subjects}`;
 }
 
 function toggleValue(list: string[], value: string): string[] {
   return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
 }
+
+type PendingSelection = { classes: string[]; subjects: string[] };
+const EMPTY_SELECTION: PendingSelection = { classes: [], subjects: [] };
 
 /**
  * Shared "add to teaching list" component (app_flow.md J2; schema.md §3 `teaching_entries`).
@@ -38,9 +47,9 @@ function toggleValue(list: string[], value: string): string[] {
  * selection in local state so switching tabs doesn't lose it — only finished entries live in
  * the `entries` prop, which is what's persisted (draft localStorage, or the admin form state).
  *
- * Classes and exams are both any combination the teacher picks (e.g. Class 1 to 8, or Class
- * 9 and 11 without 10) rather than a forced contiguous range or a single exam — `classes` is
- * already a plain array column (schema.md §3), so this is a UI choice, not a schema change.
+ * CR1: one tab per `lib/config.ts` LEVEL_GROUPS group (school, college, entrance, central,
+ * punjab, banking, railway, defence, teaching, abroad), plus Skills — 11 tabs total, so the
+ * tab strip scrolls horizontally rather than trying to fit as equal-width buttons.
  */
 export default function TeachingList({
   entries,
@@ -54,19 +63,15 @@ export default function TeachingList({
 
   const [schoolClasses, setSchoolClasses] = useState<string[]>([]);
   const [schoolSubjects, setSchoolSubjects] = useState<string[]>([]);
+  const [rangeFrom, setRangeFrom] = useState(SCHOOL_OPTIONS[0].key);
+  const [rangeTo, setRangeTo] = useState(SCHOOL_OPTIONS[0].key);
 
-  const [examClasses, setExamClasses] = useState<string[]>([]);
-  const [examSubjects, setExamSubjects] = useState<string[]>([]);
-
+  const [otherSelections, setOtherSelections] = useState<Record<string, PendingSelection>>({});
   const [skillSubjects, setSkillSubjects] = useState<string[]>([]);
 
   // Narrows live as classes are (de)selected — e.g. picking Class 1 to 8 offers Maths/English/
   // Science/... but not Physics/Economics, which only show once an 11 or 12 is picked too.
   const schoolSubjectPool = subjectsForClasses(schoolClasses);
-  // Exam-track subjects cover both academic exams (JEE/NEET need Physics, Maths, ...) and
-  // non-academic ones (SSC/Banking/Police need Reasoning, GK, ...), so the pool is every
-  // school subject plus exam-prep subjects, regardless of which exam(s) are picked.
-  const examSubjectPool = [...subjectsForClasses(SCHOOL_CLASSES.map((o) => o.value)), ...EXAM_PREP_SUBJECTS];
 
   function addEntry(entry: TeachingEntry) {
     onChange([...entries, entry]);
@@ -86,22 +91,50 @@ export default function TeachingList({
     });
   }
 
+  /** "Select range" helper (CR1 §7): bulk-adds a contiguous span of school classes to the chip picker above, in addition to whatever's already ticked. */
+  function applySchoolRange() {
+    const fromIndex = SCHOOL_OPTIONS.findIndex((o) => o.key === rangeFrom);
+    const toIndex = SCHOOL_OPTIONS.findIndex((o) => o.key === rangeTo);
+    const [lo, hi] = fromIndex <= toIndex ? [fromIndex, toIndex] : [toIndex, fromIndex];
+    const span = SCHOOL_OPTIONS.slice(lo, hi + 1).map((o) => o.key);
+    const next = Array.from(new Set([...schoolClasses, ...span]));
+    setSchoolClasses(next);
+    const pool = new Set(subjectsForClasses(next).map((o) => o.value));
+    setSchoolSubjects((subjects) => subjects.filter((s) => pool.has(s)));
+  }
+
   function addSchool() {
     if (schoolClasses.length === 0) return setError("Choose at least one class.");
     if (schoolSubjects.length === 0) return setError("Choose at least one subject.");
-    const orderedClasses = SCHOOL_CLASSES.filter((o) => schoolClasses.includes(o.value)).map((o) => o.value);
+    const orderedClasses = SCHOOL_OPTIONS.filter((o) => schoolClasses.includes(o.key)).map((o) => o.key);
     addEntry({ track: "school", classes: orderedClasses, subjects: schoolSubjects });
     setSchoolClasses([]);
     setSchoolSubjects([]);
   }
 
-  function addExam() {
-    if (examClasses.length === 0) return setError("Choose at least one exam.");
-    if (examSubjects.length === 0) return setError("Choose at least one subject.");
-    const orderedExams = EXAM_CLASSES.filter((o) => examClasses.includes(o.value)).map((o) => o.value);
-    addEntry({ track: "exam", classes: orderedExams, subjects: examSubjects });
-    setExamClasses([]);
-    setExamSubjects([]);
+  function otherSelection(track: TeachingTrack): PendingSelection {
+    return otherSelections[track] ?? EMPTY_SELECTION;
+  }
+
+  function toggleOtherClass(track: TeachingTrack, key: string) {
+    setOtherSelections((current) => ({
+      ...current,
+      [track]: { ...otherSelection(track), classes: toggleValue(otherSelection(track).classes, key) },
+    }));
+  }
+
+  function setOtherSubjects(track: TeachingTrack, subjects: string[]) {
+    setOtherSelections((current) => ({ ...current, [track]: { ...otherSelection(track), subjects } }));
+  }
+
+  function addOther(track: TeachingTrack) {
+    const group = groupByKey(track)!;
+    const selection = otherSelection(track);
+    if (selection.classes.length === 0) return setError(`Choose at least one option for ${group.label}.`);
+    if (selection.subjects.length === 0) return setError("Choose at least one subject.");
+    const ordered = group.options.filter((o) => selection.classes.includes(o.key)).map((o) => o.key);
+    addEntry({ track, classes: ordered, subjects: selection.subjects });
+    setOtherSelections((current) => ({ ...current, [track]: EMPTY_SELECTION }));
   }
 
   function addSkill() {
@@ -135,7 +168,10 @@ export default function TeachingList({
         </div>
       )}
 
-      <div className="flex gap-1.5 rounded-[14px] border-[1.5px] border-line bg-white p-1.5" role="tablist">
+      <div
+        className="flex gap-1.5 overflow-x-auto rounded-[14px] border-[1.5px] border-line bg-white p-1.5"
+        role="tablist"
+      >
         {TABS.map(({ track, label }) => (
           <button
             key={track}
@@ -146,7 +182,7 @@ export default function TeachingList({
               setTab(track);
               setError(null);
             }}
-            className={`h-[46px] flex-1 rounded-[10px] px-2 text-[15px] font-bold ${
+            className={`h-[46px] shrink-0 whitespace-nowrap rounded-[10px] px-3 text-[14px] font-bold ${
               tab === track ? "bg-blue-700 text-white" : "text-blue-700"
             }`}
           >
@@ -165,14 +201,47 @@ export default function TeachingList({
                 Classes — pick any combination, e.g. Class 1 to 8, or just 9 and 11
               </span>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {SCHOOL_CLASSES.map((o) => (
+                {SCHOOL_OPTIONS.map((o) => (
                   <ChipToggle
-                    key={o.value}
+                    key={o.key}
                     label={o.label}
-                    selected={schoolClasses.includes(o.value)}
-                    onClick={() => toggleSchoolClass(o.value)}
+                    selected={schoolClasses.includes(o.key)}
+                    onClick={() => toggleSchoolClass(o.key)}
                   />
                 ))}
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[13px] text-ink-2">
+                <span>Select range</span>
+                <select
+                  value={rangeFrom}
+                  onChange={(e) => setRangeFrom(e.target.value)}
+                  className="h-9 rounded-md border-[1.5px] border-line bg-white px-2 text-[13px] text-ink"
+                >
+                  {SCHOOL_OPTIONS.map((o) => (
+                    <option key={o.key} value={o.key}>
+                      {o.short}
+                    </option>
+                  ))}
+                </select>
+                <span>to</span>
+                <select
+                  value={rangeTo}
+                  onChange={(e) => setRangeTo(e.target.value)}
+                  className="h-9 rounded-md border-[1.5px] border-line bg-white px-2 text-[13px] text-ink"
+                >
+                  {SCHOOL_OPTIONS.map((o) => (
+                    <option key={o.key} value={o.key}>
+                      {o.short}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={applySchoolRange}
+                  className="h-9 rounded-md border-[1.5px] border-line bg-white px-3 text-[13px] font-bold text-blue-700"
+                >
+                  Add range
+                </button>
               </div>
             </div>
             <div>
@@ -196,35 +265,42 @@ export default function TeachingList({
           </div>
         )}
 
-        {tab === "exam" && (
-          <div className="mt-3 flex flex-col gap-3">
-            <div>
-              <span className="text-[14px] text-ink-2">Exams — pick as many as you teach for</span>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {EXAM_CLASSES.map((o) => (
-                  <ChipToggle
-                    key={o.value}
-                    label={o.label}
-                    selected={examClasses.includes(o.value)}
-                    onClick={() => setExamClasses((current) => toggleValue(current, o.value))}
-                  />
-                ))}
+        {OTHER_LEVEL_GROUPS.map(
+          (group) =>
+            tab === group.key && (
+              <div key={group.key} className="mt-3 flex flex-col gap-3">
+                <div>
+                  <span className="text-[14px] text-ink-2">Pick as many as you teach for</span>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {group.options.map((o) => (
+                      <ChipToggle
+                        key={o.key}
+                        label={o.label}
+                        selected={otherSelection(group.key as TeachingTrack).classes.includes(o.key)}
+                        onClick={() => toggleOtherClass(group.key as TeachingTrack, o.key)}
+                      />
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <span className="text-[14px] text-ink-2">Subjects</span>
+                  <div className="mt-1.5">
+                    <SubjectPicker
+                      pool={OTHER_SUBJECT_POOL}
+                      selected={otherSelection(group.key as TeachingTrack).subjects}
+                      onChange={(next) => setOtherSubjects(group.key as TeachingTrack, next)}
+                    />
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => addOther(group.key as TeachingTrack)}
+                  className="h-[46px] rounded-md border-[1.5px] border-line bg-white text-[14px] font-bold text-blue-700"
+                >
+                  Add to teaching list
+                </button>
               </div>
-            </div>
-            <div>
-              <span className="text-[14px] text-ink-2">Subjects</span>
-              <div className="mt-1.5">
-                <SubjectPicker pool={examSubjectPool} selected={examSubjects} onChange={setExamSubjects} />
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={addExam}
-              className="h-[46px] rounded-md border-[1.5px] border-line bg-white text-[14px] font-bold text-blue-700"
-            >
-              Add to teaching list
-            </button>
-          </div>
+            ),
         )}
 
         {tab === "skill" && (

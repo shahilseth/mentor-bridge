@@ -8,8 +8,8 @@ import { getListingBySlug } from "@/lib/data";
 import {
   ago,
   areaLabel,
-  classesText,
   isStale,
+  levelsSummary,
   shareUrl,
   subjectLabel,
   telUrl,
@@ -37,7 +37,7 @@ export async function generateMetadata({
   const description = [
     `${KIND_LABELS[listing.kind]} in ${listing.area}, ${CITY}`,
     listing.subjects.map(subjectLabel).join(", "),
-    classesText(listing.classes),
+    levelsSummary(listing.classes),
   ]
     .filter(Boolean)
     .join(". ");

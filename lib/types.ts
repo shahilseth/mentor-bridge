@@ -43,8 +43,24 @@ export type Listing = {
   updated_at: string;
 };
 
-/** One "add to teaching list" entry (app_flow.md J2; schema.md §3 `teaching_entries`). */
-export type TeachingTrack = "school" | "exam" | "skill";
+/**
+ * One "add to teaching list" entry (app_flow.md J2; schema.md §3 `teaching_entries`).
+ * CR1: one track per `lib/config.ts` LEVEL_GROUPS group, plus "skill" (which has no
+ * class/exam dimension at all — it's a separate SUBJECTS group). Keep in sync with
+ * LEVEL_GROUPS' group keys; migration 0005 constrains teaching_entries.track to these.
+ */
+export type TeachingTrack =
+  | "school"
+  | "college"
+  | "entrance"
+  | "central"
+  | "punjab"
+  | "banking"
+  | "railway"
+  | "defence"
+  | "teaching"
+  | "abroad"
+  | "skill";
 
 /** Shape kept in a JoinDraft / the admin form's client state — no id or sort yet. */
 export type TeachingEntry = {
@@ -60,10 +76,14 @@ export type TeachingEntryRecord = TeachingEntry & {
   sort: number;
 };
 
-/** Public search params, each a single value (a listing's own fields are arrays). */
+/**
+ * Public search params, each a single value (a listing's own fields are arrays).
+ * `level` is either a LEVEL_GROUPS option key (e.g. "c10") or "group:<groupKey>"
+ * (e.g. "group:punjab") — CR1 §4.
+ */
 export type SearchFilters = {
   subject?: string;
-  class?: string;
+  level?: string;
   area?: string;
   mode?: string;
   q?: string;

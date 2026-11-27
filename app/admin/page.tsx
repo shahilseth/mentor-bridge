@@ -3,7 +3,7 @@ import Link from "next/link";
 import AdminHeader from "@/components/AdminHeader";
 import { requireAdmin } from "@/lib/auth";
 import { countNewRequests, getTapCounts, listAllListings, listNewSignups } from "@/lib/data";
-import { ago, areaLabel, classesText, daysSince, isStale, subjectLabel } from "@/lib/format";
+import { ago, areaLabel, daysSince, isStale, levelsSummary, subjectLabel } from "@/lib/format";
 import { approveSignupAction, markVerifiedAction, rejectSignupAction, togglePublishedAction } from "./actions";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -59,7 +59,7 @@ export default async function AdminDashboard() {
                     {KIND_LABELS[listing.kind]}, {areaLabel(listing.area, listing.area_other)}. Ref {listing.ref_code}.
                   </p>
                   {listing.classes.length > 0 && (
-                    <p className="mt-1 text-[14px] text-ink-2">{classesText(listing.classes)}</p>
+                    <p className="mt-1 text-[14px] text-ink-2">{levelsSummary(listing.classes)}</p>
                   )}
                   {listing.subjects.length > 0 && (
                     <p className="mt-1 text-[14px] text-ink-2">{listing.subjects.map(subjectLabel).join(", ")}</p>

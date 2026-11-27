@@ -16,7 +16,7 @@
 | P0.3 | Install `@supabase/supabase-js`, `server-only`, `qrcode`, `@types/qrcode`; dev: `vitest` |
 | P0.4 | Add scripts: `dev`, `build`, `start`, `typecheck` (`tsc --noEmit`), `test` (`vitest run`) |
 | P0.5 | Create `.env.example` with all variables from `tech_spec.md` §6; add `.env*.local` to `.gitignore` |
-| P0.6 | Create `lib/config.ts` (app name, city, site URL, SUBJECTS, CLASSES, BOARDS, MODES, AREAS, STALE_AFTER_DAYS) and `lib/types.ts` |
+| P0.6 | Create `lib/config.ts` (app name, city, site URL, SUBJECTS, CLASSES, BOARDS, MODES, AREAS, STALE_AFTER_DAYS) and `lib/types.ts` (CLASSES later replaced by LEVEL_GROUPS, CR1) |
 | P0.7 | Basic `app/layout.tsx` (header with app name + city, footer) and placeholder home page |
 | P0.8 | `git init`, first commit |
 | P0.9 | Update `lib/config.ts` AREAS to the final Dhuri town + nearby villages list (two `<optgroup>` groups: "Dhuri", "Nearby villages"), plus the "Other village (type name)" free-text pattern; update `schema.md`, `supabase/seed.sql` and every doc example to match. Added 2026-11-09, out of original Phase 0 order — do this **first**, before any Phase 7/8 work, since the area dropdown is used everywhere |
@@ -35,7 +35,7 @@
 | P1.2 | Write `supabase/seed.sql` with 6 clearly fake listings across different subjects, classes, areas and modes (dev only) |
 | P1.3 | **Owner step:** create Supabase dev project, run 0001 + seed, put keys in `.env.local` |
 | P1.4 | `lib/data.ts` (imports `server-only`): `searchListings`, `getListingBySlug`, `listAllListings`, `getListingById`, `slugTaken`, `nextRefCode`, `createListing`, `updateListing`, `logTap`, `getTapCounts` |
-| P1.5 | `lib/format.ts`: `feeText`, `classesText`, `modeLabel`, `ago`, `isStale`, `intl` (phone → `91XXXXXXXXXX`), `whatsappMessage`, `whatsappUrl`, `telUrl`, `slugify` |
+| P1.5 | `lib/format.ts`: `feeText`, `classesText` (later replaced by `levelsSummary`/`levelsGrouped`, CR1), `modeLabel`, `ago`, `isStale`, `intl` (phone → `91XXXXXXXXXX`), `whatsappMessage`, `whatsappUrl`, `telUrl`, `slugify` |
 | P1.6 | Vitest tests for every function in `lib/format.ts` |
 
 **Done when:** tests pass; a temporary server component can list seed data from Supabase (remove it afterwards).

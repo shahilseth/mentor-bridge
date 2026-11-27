@@ -6,7 +6,7 @@
 import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { createHash, randomBytes } from "node:crypto";
-import { CITY } from "./config";
+import { CITY, groupByKey, groupOfLevel } from "./config";
 import { slugify } from "./format";
 import type { Channel, Listing, RequestRecord, RequestStatus, SearchFilters, TapCounts, TeachingEntry } from "./types";
 import { teachingEntriesUnion } from "./validation";
@@ -32,7 +32,14 @@ export async function searchListings(filters: SearchFilters): Promise<Listing[]>
   let query = getClient().from("listings").select("*").eq("city", CITY).eq("published", true);
 
   if (filters.subject) query = query.contains("subjects", [filters.subject]);
-  if (filters.class) query = query.contains("classes", [filters.class]);
+  if (filters.level) {
+    if (filters.level.startsWith("group:")) {
+      const group = groupByKey(filters.level.slice("group:".length));
+      if (group) query = query.overlaps("classes", group.options.map((o) => o.key));
+    } else {
+      query = query.contains("classes", [filters.level]);
+    }
+  }
   if (filters.mode) query = query.contains("modes", [filters.mode]);
   if (filters.area) query = query.eq("area", filters.area);
 
@@ -47,6 +54,44 @@ export async function searchListings(filters: SearchFilters): Promise<Listing[]>
   const { data, error } = await query;
   if (error) throw error;
   return (data ?? []) as Listing[];
+}
+
+export type LevelCounts = {
+  /** Listings count per option key, e.g. optionCounts["c10"] = 4. */
+  optionCounts: Record<string, number>;
+  /** Listings count per group, counting a listing once even if it has several options in that group. */
+  groupCounts: Record<string, number>;
+};
+
+/**
+ * Per-level and per-group published-listing counts for the public "Class / Exam" filter
+ * (CR1 §4) and the home page's quick-link row (CR1 §5). Computed here rather than with a
+ * SQL aggregate — simple at this scale, per CR1's own guidance.
+ */
+export async function getLevelCounts(): Promise<LevelCounts> {
+  const { data, error } = await getClient()
+    .from("listings")
+    .select("classes")
+    .eq("city", CITY)
+    .eq("published", true);
+  if (error) throw error;
+
+  const optionCounts: Record<string, number> = {};
+  const groupCounts: Record<string, number> = {};
+
+  for (const row of (data ?? []) as { classes: string[] }[]) {
+    const groupsSeen = new Set<string>();
+    for (const key of row.classes ?? []) {
+      optionCounts[key] = (optionCounts[key] ?? 0) + 1;
+      const group = groupOfLevel(key);
+      if (group) groupsSeen.add(group.key);
+    }
+    for (const groupKey of groupsSeen) {
+      groupCounts[groupKey] = (groupCounts[groupKey] ?? 0) + 1;
+    }
+  }
+
+  return { optionCounts, groupCounts };
 }
 
 /**

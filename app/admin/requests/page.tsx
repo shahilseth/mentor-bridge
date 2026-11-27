@@ -5,8 +5,8 @@ import { listAllRequests, listPublishedListings } from "@/lib/data";
 import {
   ago,
   areaLabel,
-  classesText,
   feeText,
+  levelsSummary,
   requestOutreachMessage,
   requestSummary,
   subjectLabel,
@@ -55,7 +55,7 @@ function noMatchGroups(requests: RequestRecord[], listings: Listing[]): { label:
   for (const request of requests) {
     if (matchingListings(request, listings).length > 0) continue;
 
-    const classText = request.class ? classesText([request.class]) : "any class";
+    const classText = request.class ? levelsSummary([request.class]) : "any class";
     const subjectText = request.all_subjects
       ? "all subjects"
       : request.subjects.map(subjectLabel).join(", ") || "no subject chosen";

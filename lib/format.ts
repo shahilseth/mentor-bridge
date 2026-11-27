@@ -1,5 +1,5 @@
 /** Turns raw listing data into the plain-English text design.md specifies. */
-import { APP_NAME, AREAS, CLASSES, QUALIFICATIONS, STALE_AFTER_DAYS, SUBJECTS } from "./config";
+import { APP_NAME, AREAS, LEVEL_GROUPS, QUALIFICATIONS, STALE_AFTER_DAYS, SUBJECTS, levelByKey } from "./config";
 
 function rupees(amount: number): string {
   return `₹${amount.toLocaleString("en-IN")}`;
@@ -12,14 +12,6 @@ export function feeText(feeMin: number | null, feeMax: number | null): string {
   return `${rupees((feeMin ?? feeMax) as number)} a month`;
 }
 
-function classLabel(value: string): string {
-  for (const group of CLASSES) {
-    const option = group.options.find((o) => o.value === value);
-    if (option) return option.label;
-  }
-  return value;
-}
-
 /** Display label for a stored subject value, e.g. "maths" -> "Maths". */
 export function subjectLabel(value: string): string {
   for (const group of SUBJECTS) {
@@ -29,33 +21,63 @@ export function subjectLabel(value: string): string {
   return value;
 }
 
-/** "Class 9 to 12" for a continuous run, "Class 6, 8, 10" otherwise (design.md §4). */
-export function classesText(classes: string[]): string {
-  if (classes.length === 0) return "";
+const SCHOOL_OPTIONS = LEVEL_GROUPS.find((g) => g.key === "school")!.options;
 
-  const numbers = classes.filter((c) => /^\d+$/.test(c)).map(Number);
-  if (numbers.length !== classes.length) {
-    // Mixed with, or entirely, non-numeric classes (exam/college codes): list their labels as-is.
-    return classes.map(classLabel).join(", ");
+/** Compresses a run of consecutive (by school-group order) selected school keys into one range string. */
+function schoolRunText(keys: string[]): string {
+  const shorts = keys.map((k) => levelByKey(k)?.short ?? k);
+  if (shorts.length === 1) return shorts[0];
+  if (shorts.every((s) => /^Class \d+$/.test(s))) {
+    const first = shorts[0].replace("Class ", "");
+    const last = shorts[shorts.length - 1].replace("Class ", "");
+    return `Class ${first}–${last}`;
   }
+  return `${shorts[0]}–${shorts[shorts.length - 1]}`;
+}
 
-  const sorted = [...numbers].sort((a, b) => a - b);
-  const runs: string[] = [];
-  let start = sorted[0];
-  let prev = sorted[0];
+/**
+ * Plain-English summary of a listing's (or a single teaching-list entry's) classes/exams
+ * (CR1 §6): consecutive school classes compress into ranges ("Class 9–12",
+ * "Nursery/KG–Class 5"), then every other selection's short label, in LEVEL_GROUPS order,
+ * joined with " · ". Example: "Class 9–12 · JEE · Punjab Police".
+ */
+export function levelsSummary(keys: string[]): string {
+  if (keys.length === 0) return "";
+  const selected = new Set(keys);
+  const segments: string[] = [];
 
-  for (let i = 1; i <= sorted.length; i++) {
-    const n = sorted[i];
-    if (n === prev + 1) {
-      prev = n;
-      continue;
+  const schoolOrder = SCHOOL_OPTIONS.map((o) => o.key);
+  const schoolSelectedInOrder = schoolOrder.filter((k) => selected.has(k));
+  let i = 0;
+  while (i < schoolSelectedInOrder.length) {
+    let j = i;
+    while (
+      j + 1 < schoolSelectedInOrder.length &&
+      schoolOrder.indexOf(schoolSelectedInOrder[j + 1]) === schoolOrder.indexOf(schoolSelectedInOrder[j]) + 1
+    ) {
+      j++;
     }
-    runs.push(start === prev ? `${start}` : `${start} to ${prev}`);
-    start = n;
-    prev = n;
+    segments.push(schoolRunText(schoolSelectedInOrder.slice(i, j + 1)));
+    i = j + 1;
   }
 
-  return `Class ${runs.join(", ")}`;
+  for (const group of LEVEL_GROUPS) {
+    if (group.key === "school") continue;
+    for (const option of group.options) {
+      if (selected.has(option.key)) segments.push(option.short);
+    }
+  }
+
+  return segments.join(" · ");
+}
+
+/** Full labels grouped under their group headings, for the listing page's details card (CR1 §6). */
+export function levelsGrouped(keys: string[]): { group: string; labels: string[] }[] {
+  const selected = new Set(keys);
+  return LEVEL_GROUPS.map((group) => ({
+    group: group.label,
+    labels: group.options.filter((o) => selected.has(o.key)).map((o) => o.label),
+  })).filter((g) => g.labels.length > 0);
 }
 
 const MODE_LABELS: Record<string, string> = {
@@ -178,7 +200,7 @@ export function requestSummary(input: {
   area: string | null;
   areaOther: string | null;
 }): string {
-  const classText = input.classValue ? classesText([input.classValue]) : "any class";
+  const classText = input.classValue ? levelsSummary([input.classValue]) : "any class";
   const subjectText = input.allSubjects
     ? "all subjects"
     : input.subjects.map(subjectLabel).join(", ") || "no subject chosen";
