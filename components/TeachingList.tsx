@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { LEVEL_GROUPS, SUBJECTS, groupByKey, subjectsForClasses } from "@/lib/config";
+import { LEVEL_GROUPS, SUBJECTLESS_GROUPS, SUBJECTS, groupByKey, sectionsOf, subjectsForClasses } from "@/lib/config";
 import { levelsSummary, subjectLabel } from "@/lib/format";
 import type { TeachingEntry, TeachingTrack } from "@/lib/types";
 import ChipToggle from "./ChipToggle";
@@ -9,16 +9,17 @@ import SubjectPicker from "./SubjectPicker";
 
 const SCHOOL_GROUP = LEVEL_GROUPS.find((g) => g.key === "school")!;
 const SCHOOL_OPTIONS = SCHOOL_GROUP.options;
-// The other 9 LEVEL_GROUPS (college, entrance, central, punjab, banking, railway, defence,
-// teaching, abroad) — CR1 extends the teaching list to all of these, each getting the same
-// "pick options as chips, pair with subjects" panel as School used to be the only one to get.
+// The other LEVEL_GROUPS (college, entrance, govt, abroad) — each gets the same
+// "pick options as chips" panel as School used to be the only one to get, paired with a
+// subject picker except where SUBJECTLESS_GROUPS says the option already says enough (CR2).
 const OTHER_LEVEL_GROUPS = LEVEL_GROUPS.filter((g) => g.key !== "school");
 const EXAM_PREP_SUBJECTS = SUBJECTS.find((g) => g.group === "Exam preparation")!.options;
 const SKILL_SUBJECTS = SUBJECTS.find((g) => g.group === "Skills and extra classes")!.options;
 
-// Every non-school LEVEL_GROUPS track shares one generic subject pool — academic subjects
-// (a JEE tutor needs Physics/Maths) plus exam-prep ones (a Punjab Police tutor needs
-// Reasoning/GK) — since CR1 doesn't define per-group subject lists.
+// Every subject-bearing non-school LEVEL_GROUPS track (College, Entrance exams) shares one
+// generic subject pool — academic subjects (a JEE tutor needs Physics/Maths) plus
+// exam-prep ones — since CR1 doesn't define per-group subject lists. Government jobs and
+// Study abroad don't get a subject picker at all (CR2 §2, SUBJECTLESS_GROUPS).
 const OTHER_SUBJECT_POOL = [...subjectsForClasses(SCHOOL_OPTIONS.map((o) => o.key)), ...EXAM_PREP_SUBJECTS];
 
 const TABS: { track: TeachingTrack; label: string }[] = [
@@ -27,11 +28,15 @@ const TABS: { track: TeachingTrack; label: string }[] = [
 ];
 
 function entrySummary(entry: TeachingEntry): string {
-  const subjects = entry.subjects.map(subjectLabel).join(", ") || "No subjects";
-  if (entry.track === "skill") return `Skills: ${subjects}`;
+  if (entry.track === "skill") {
+    return `Skills: ${entry.subjects.map(subjectLabel).join(", ") || "No subjects"}`;
+  }
   const group = groupByKey(entry.track);
   const prefix = group ? group.label : entry.track;
-  return `${prefix}: ${levelsSummary(entry.classes)} — ${subjects}`;
+  const levels = levelsSummary(entry.classes);
+  if (SUBJECTLESS_GROUPS.has(entry.track)) return `${prefix}: ${levels}`;
+  const subjects = entry.subjects.map(subjectLabel).join(", ") || "No subjects";
+  return `${prefix}: ${levels} — ${subjects}`;
 }
 
 function toggleValue(list: string[], value: string): string[] {
@@ -47,8 +52,8 @@ const EMPTY_SELECTION: PendingSelection = { classes: [], subjects: [] };
  * selection in local state so switching tabs doesn't lose it — only finished entries live in
  * the `entries` prop, which is what's persisted (draft localStorage, or the admin form state).
  *
- * CR1: one tab per `lib/config.ts` LEVEL_GROUPS group (school, college, entrance, central,
- * punjab, banking, railway, defence, teaching, abroad), plus Skills — 11 tabs total, so the
+ * One tab per `lib/config.ts` LEVEL_GROUPS group (school, college, entrance, govt, abroad),
+ * plus Skills — 6 tabs total (CR2 collapsed CR1's 10 groups/11 tabs down to this), so the
  * tab strip scrolls horizontally rather than trying to fit as equal-width buttons.
  */
 export default function TeachingList({
@@ -131,9 +136,12 @@ export default function TeachingList({
     const group = groupByKey(track)!;
     const selection = otherSelection(track);
     if (selection.classes.length === 0) return setError(`Choose at least one option for ${group.label}.`);
-    if (selection.subjects.length === 0) return setError("Choose at least one subject.");
+    if (!SUBJECTLESS_GROUPS.has(track) && selection.subjects.length === 0) {
+      return setError("Choose at least one subject.");
+    }
     const ordered = group.options.filter((o) => selection.classes.includes(o.key)).map((o) => o.key);
-    addEntry({ track, classes: ordered, subjects: selection.subjects });
+    const subjects = SUBJECTLESS_GROUPS.has(track) ? [] : selection.subjects;
+    addEntry({ track, classes: ordered, subjects });
     setOtherSelections((current) => ({ ...current, [track]: EMPTY_SELECTION }));
   }
 
@@ -269,29 +277,35 @@ export default function TeachingList({
           (group) =>
             tab === group.key && (
               <div key={group.key} className="mt-3 flex flex-col gap-3">
-                <div>
-                  <span className="text-[14px] text-ink-2">Pick as many as you teach for</span>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {group.options.map((o) => (
-                      <ChipToggle
-                        key={o.key}
-                        label={o.label}
-                        selected={otherSelection(group.key as TeachingTrack).classes.includes(o.key)}
-                        onClick={() => toggleOtherClass(group.key as TeachingTrack, o.key)}
+                {sectionsOf(group).map((section) => (
+                  <div key={section.label ?? "main"}>
+                    <span className="text-[14px] text-ink-2">
+                      {section.label ? section.label : "Pick as many as you teach for"}
+                    </span>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {section.options.map((o) => (
+                        <ChipToggle
+                          key={o.key}
+                          label={o.label}
+                          selected={otherSelection(group.key as TeachingTrack).classes.includes(o.key)}
+                          onClick={() => toggleOtherClass(group.key as TeachingTrack, o.key)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+                {!SUBJECTLESS_GROUPS.has(group.key) && (
+                  <div>
+                    <span className="text-[14px] text-ink-2">Subjects</span>
+                    <div className="mt-1.5">
+                      <SubjectPicker
+                        pool={OTHER_SUBJECT_POOL}
+                        selected={otherSelection(group.key as TeachingTrack).subjects}
+                        onChange={(next) => setOtherSubjects(group.key as TeachingTrack, next)}
                       />
-                    ))}
+                    </div>
                   </div>
-                </div>
-                <div>
-                  <span className="text-[14px] text-ink-2">Subjects</span>
-                  <div className="mt-1.5">
-                    <SubjectPicker
-                      pool={OTHER_SUBJECT_POOL}
-                      selected={otherSelection(group.key as TeachingTrack).subjects}
-                      onChange={(next) => setOtherSubjects(group.key as TeachingTrack, next)}
-                    />
-                  </div>
-                </div>
+                )}
                 <button
                   type="button"
                   onClick={() => addOther(group.key as TeachingTrack)}

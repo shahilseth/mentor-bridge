@@ -120,6 +120,8 @@ export default function ListingForm({
   // Tracked separately from the native "modes" checkboxes below (which still submit
   // normally via FormData) only so "Villages I can travel to" can show/hide live.
   const [watchedModes, setWatchedModes] = useState<string[]>(values.modes);
+  // CR2 §3: Boards only makes sense once a School entry is in the teaching list.
+  const showsBoards = teachingEntries.some((e) => e.track === "school");
 
   return (
     <form action={action} className="flex flex-col gap-5">
@@ -176,19 +178,21 @@ export default function ListingForm({
         </div>
       </FieldsetGroup>
 
-      <FieldsetGroup legend="Boards" error={errors.boards}>
-        <div className="mt-1 grid grid-cols-2 gap-2">
-          {BOARDS.map((board) => (
-            <CheckboxOption
-              key={board}
-              name="boards"
-              value={board}
-              label={board}
-              defaultChecked={values.boards.includes(board)}
-            />
-          ))}
-        </div>
-      </FieldsetGroup>
+      {showsBoards && (
+        <FieldsetGroup legend="Boards" error={errors.boards}>
+          <div className="mt-1 grid grid-cols-2 gap-2">
+            {BOARDS.map((board) => (
+              <CheckboxOption
+                key={board}
+                name="boards"
+                value={board}
+                label={board}
+                defaultChecked={values.boards.includes(board)}
+              />
+            ))}
+          </div>
+        </FieldsetGroup>
+      )}
 
       <FieldsetGroup legend="Mode" error={errors.modes}>
         <div className="mt-1 grid grid-cols-2 gap-2">

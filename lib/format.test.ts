@@ -67,7 +67,7 @@ describe("levelsGrouped", () => {
     expect(levelsGrouped(["c9", "c10", "jee", "pb_police"])).toEqual([
       { group: "School", labels: ["Class 9", "Class 10"] },
       { group: "Entrance exams (after 12th)", labels: ["JEE (Main / Advanced)"] },
-      { group: "Punjab govt jobs", labels: ["Punjab Police (Constable / SI)"] },
+      { group: "Government jobs", labels: ["Punjab Police (Constable / SI)"] },
     ]);
   });
 

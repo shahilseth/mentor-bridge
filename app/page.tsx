@@ -14,9 +14,10 @@ const AREA_VALUES = new Set(AREAS.flatMap((g) => g.options.map((o) => o.value)))
 // design.md §6 "Home and search": "First 4 popular subjects + 'More'".
 const POPULAR_SUBJECTS = ["maths", "science", "english", "punjabi"];
 
-// CR1 §4: picking one of these groups means the exam/job implies the subjects, so the
-// subject filter no longer applies. School and college keep the subject filter active.
-const EXAM_LIKE_GROUP_KEYS = new Set(["entrance", "central", "punjab", "banking", "railway", "defence", "teaching", "abroad"]);
+// CR1 §4 (keys updated by CR2's 6-group collapse): picking one of these groups means the
+// exam/job implies the subjects, so the subject filter no longer applies. School and
+// college keep the subject filter active.
+const EXAM_LIKE_GROUP_KEYS = new Set(["entrance", "govt", "abroad"]);
 
 // CR1 §5: the home page's second quick-link row excludes these two.
 const QUICK_ROW_EXCLUDED_GROUPS = new Set(["school", "college"]);

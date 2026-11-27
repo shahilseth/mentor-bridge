@@ -29,6 +29,13 @@ export type LevelOption = {
   label: string;
   /** Shorter label for compact listing summaries (lib/format.ts levelsSummary). Defaults to `label`. */
   short: string;
+  /**
+   * CR2: splits a group's chip picker into labeled sub-boxes within the same tab, without
+   * creating a second track/tab — e.g. Banking gets its own box inside "Government jobs"
+   * but is still picked, stored and validated as part of the single `govt` track.
+   * Undefined options render in the group's main (unlabeled) box.
+   */
+  section?: string;
 };
 
 export type LevelGroup = {
@@ -37,14 +44,16 @@ export type LevelGroup = {
   options: LevelOption[];
 };
 
-function lvl(key: string, label: string, short?: string): LevelOption {
-  return { key, label, short: short ?? label };
+function lvl(key: string, label: string, short?: string, section?: string): LevelOption {
+  return { key, label, short: short ?? label, section };
 }
 
 /**
  * Class/exam options a listing can be tagged with (CR1, replacing the old flat CLASSES
- * list). Grouped under <optgroup>-friendly headings; order here is the display order
- * everywhere (public filter, home quick buttons, listing summaries, admin form).
+ * list; CR2 collapsed CR1's 10 groups to 6 — School, College, Entrance exams, Government
+ * jobs, Study abroad, plus the "skill" track, which isn't a LEVEL_GROUPS group at all).
+ * Grouped under <optgroup>-friendly headings; order here is the display order everywhere
+ * (public filter, home quick buttons, listing summaries, admin form).
  */
 export const LEVEL_GROUPS: LevelGroup[] = [
   {
@@ -92,56 +101,29 @@ export const LEVEL_GROUPS: LevelGroup[] = [
     ],
   },
   {
-    key: "central",
-    label: "Central govt jobs",
+    key: "govt",
+    label: "Government jobs",
+    // CR2: merges CR1's central/punjab/railway/defence/teaching groups into one flat list
+    // (central and state no longer split apart), plus Banking — kept in its own `section`
+    // so it renders as a separate box, but still the same `govt` track (no subject picker).
     options: [
       lvl("upsc", "UPSC (IAS / IPS)", "UPSC"),
       lvl("ssc", "SSC (CGL / CHSL / MTS)", "SSC"),
-    ],
-  },
-  {
-    key: "punjab",
-    label: "Punjab govt jobs",
-    options: [
       lvl("ppsc", "PPSC PCS", "PPSC"),
       lvl("psssb", "PSSSB (Clerk / Patwari / Sr. Assistant)", "PSSSB"),
       lvl("pb_police", "Punjab Police (Constable / SI)", "Punjab Police"),
       lvl("pspcl", "PSPCL / PSTCL"),
-    ],
-  },
-  {
-    key: "banking",
-    label: "Banking",
-    options: [
-      lvl("bank", "Bank PO / Clerk (IBPS, SBI)", "Bank PO/Clerk"),
-      lvl("rbi_grade_b", "RBI / NABARD Grade B", "RBI Grade B"),
-    ],
-  },
-  {
-    key: "railway",
-    label: "Railway",
-    options: [
       lvl("rrb_ntpc", "RRB NTPC"),
       lvl("rrb_group_d", "RRB Group D"),
       lvl("rrb_alp", "RRB ALP / Technician", "RRB ALP"),
-    ],
-  },
-  {
-    key: "defence",
-    label: "Army & defence",
-    options: [
       lvl("agniveer", "Agniveer (Army / Navy / Air Force)", "Agniveer"),
       lvl("nda_cds", "NDA / CDS / AFCAT", "NDA/CDS"),
       lvl("ssc_gd", "SSC GD / CAPF Constable", "SSC GD"),
-    ],
-  },
-  {
-    key: "teaching",
-    label: "Teaching exams",
-    options: [
       lvl("tet", "CTET / PSTET", "CTET/PSTET"),
       lvl("master_cadre", "Master Cadre / Lecturer Cadre", "Master Cadre"),
       lvl("ugc_net", "UGC NET"),
+      lvl("bank", "Bank PO / Clerk (IBPS, SBI)", "Bank PO/Clerk", "Banking"),
+      lvl("rbi_grade_b", "RBI / NABARD Grade B", "RBI Grade B", "Banking"),
     ],
   },
   {
@@ -150,6 +132,20 @@ export const LEVEL_GROUPS: LevelGroup[] = [
     options: [lvl("ielts", "IELTS"), lvl("pte", "PTE")],
   },
 ];
+
+/**
+ * Splits a group's options into its main (unlabeled) box plus any labeled sub-boxes from
+ * `section` (CR2 — currently only "Government jobs" has a "banking" section). Each
+ * sub-box is still part of the same group/track; this only affects how TeachingList renders it.
+ */
+export function sectionsOf(group: LevelGroup): { label: string | null; options: LevelOption[] }[] {
+  const main = group.options.filter((o) => !o.section);
+  const sectionLabels = Array.from(new Set(group.options.map((o) => o.section).filter((s): s is string => !!s)));
+  return [
+    { label: null, options: main },
+    ...sectionLabels.map((label) => ({ label, options: group.options.filter((o) => o.section === label) })),
+  ];
+}
 
 export function allLevelKeys(): string[] {
   return LEVEL_GROUPS.flatMap((g) => g.options.map((o) => o.key));
@@ -163,7 +159,7 @@ export function levelByKey(key: string): LevelOption | undefined {
   return undefined;
 }
 
-/** The group with this *group* key, e.g. "punjab" -> the "Punjab govt jobs" group. */
+/** The group with this *group* key, e.g. "govt" -> the "Government jobs" group. */
 export function groupByKey(groupKey: string): LevelGroup | undefined {
   return LEVEL_GROUPS.find((g) => g.key === groupKey);
 }
@@ -172,6 +168,14 @@ export function groupByKey(groupKey: string): LevelGroup | undefined {
 export function groupOfLevel(key: string): LevelGroup | undefined {
   return LEVEL_GROUPS.find((g) => g.options.some((o) => o.key === key));
 }
+
+/**
+ * LEVEL_GROUPS groups whose options already say enough on their own (CR2 §2) — picking
+ * "SSC CGL" or "IELTS" doesn't need a paired subject, unlike School/College/Entrance exams.
+ * TeachingList skips the subject picker for these, and validateTeachingEntries doesn't
+ * require a subject for them either.
+ */
+export const SUBJECTLESS_GROUPS = new Set(["govt", "abroad"]);
 
 /** Subjects a listing can teach. Grouped for <optgroup>. */
 export const SUBJECTS: ConfigGroup[] = [

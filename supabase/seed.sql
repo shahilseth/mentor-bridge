@@ -2,10 +2,11 @@
 -- Names start with "Sample"; phones are 99999000xx (rules.md §4).
 -- Spread across subjects, classes, areas and modes so Phase 2 search filters have something to return.
 -- Area values match lib/config.ts AREAS (Dhuri town + nearby villages, P0.9).
--- CR1: classes use the new lib/config.ts LEVEL_GROUPS keys. Coverage across the 6 rows:
--- school (D1, D2, D5), college (D3), Punjab govt jobs (D4), Agniveer/defence and IELTS/abroad
--- (D6). Railway (and several other groups) intentionally has zero listings, so the public
--- filter's "hide groups with no listings" rule has something to test.
+-- Classes use lib/config.ts LEVEL_GROUPS keys. Coverage across the 6 rows: school (D1, D2,
+-- D5), college (D3), government jobs (D4: psssb/pb_police, D6: agniveer — CR2 merged these
+-- into one "govt" group/track) and study abroad (D6: ielts). "Entrance exams" intentionally
+-- has zero listings, so the public filter's "hide groups with no listings" rule has
+-- something to test.
 
 insert into listings
   (slug, ref_code, kind, name, contact_person, phone, whatsapp,
@@ -31,7 +32,7 @@ values
    true, now(), null),
 
   ('sample-punjab-police-exam-coaching', 'D4', 'teacher', 'Sample Punjab Police Exam Coaching', null, '9999900004', null,
-   array['reasoning','quant','gk'], array['psssb','pb_police'], array[]::text[], array['online'],
+   array[]::text[], array['psssb','pb_police'], array[]::text[], array['online'],
    'kaheru', null, null, null, null,
    'Weekends 10 am-12 pm', 'Sample coaching for Punjab government job exams (PSSSB, Punjab Police).',
    true, now(), now() - interval '70 days'),
@@ -43,7 +44,7 @@ values
    true, now(), now()),
 
   ('sample-competitive-exam-coaching', 'D6', 'teacher', 'Sample Competitive Exam Coaching', null, '9999900006', null,
-   array['reasoning','gk','spoken-english'], array['agniveer','ielts'], array[]::text[], array['academy'],
+   array[]::text[], array['agniveer','ielts'], array[]::text[], array['academy'],
    'sekha', null, 1000, 2000, null,
    null, 'Sample listing for Agniveer and IELTS coaching, kept unpublished: no consent on file yet.',
    false, null, null);

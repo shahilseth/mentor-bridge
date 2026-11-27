@@ -82,7 +82,7 @@ erDiagram
 | phone | text | no | | 10 digits, no country code |
 | whatsapp | text | yes | | 10 digits; null = same as phone |
 | subjects | text[] | no | `'{}'` | Values from `lib/config.ts` |
-| classes | text[] | no | `'{}'` | e.g. `{"c9","c10","jee"}`. Values from `lib/config.ts` LEVEL_GROUPS — one of 10 grouped categories (School, College, Entrance exams, Central/Punjab govt jobs, Banking, Railway, Army & defence, Teaching exams, Study abroad); each option's `key` is stable, never renamed once data exists (CR1) |
+| classes | text[] | no | `'{}'` | e.g. `{"c9","c10","jee"}`. Values from `lib/config.ts` LEVEL_GROUPS — one of 6 grouped categories (School, College, Entrance exams, Government jobs — incl. Banking, Study abroad) — plus the separate "skill" track; each option's `key` is stable, never renamed once data exists (CR1, collapsed from 10 groups to 6 by CR2) |
 | boards | text[] | no | `'{}'` | `PSEB`, `CBSE`, `ICSE` |
 | modes | text[] | no | `'{}'` | `academy`, `home`, `online` |
 | area | text | no | | Locality from config list (`lib/config.ts` AREAS — Dhuri town plus nearby villages, see implementation_plan.md P0.9) |
@@ -177,15 +177,15 @@ New index: GIN on `serves_areas` (array-contains search, same pattern as `subjec
 
 ### `teaching_entries`
 
-One row per "add to teaching list" entry in the `/join` form and the admin listing form's shared teaching-list component. CR1 (migration `0005`) widened `track` from 3 values to one per `lib/config.ts` LEVEL_GROUPS group, plus `skill` (which has no class/exam dimension — it pairs straight with the "Skills and extra classes" SUBJECTS group).
+One row per "add to teaching list" entry in the `/join` form and the admin listing form's shared teaching-list component. CR1 (migration `0005`) widened `track` from 3 values to one per `lib/config.ts` LEVEL_GROUPS group, plus `skill` (which has no class/exam dimension — it pairs straight with the "Skills and extra classes" SUBJECTS group). CR2 then collapsed LEVEL_GROUPS from 10 groups to 6, including merging the old `central`/`punjab`/`railway`/`defence`/`teaching`/`banking` tracks into one `govt` track (Banking is still its own box in the UI, but the same track/entry) — edited migration `0005` in place rather than adding a new one, since it had never been applied anywhere.
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
 | id | uuid | no | `gen_random_uuid()` | PK |
 | listing_id | uuid | no | | FK → `listings.id`, `on delete cascade` |
-| track | text | no | | `check (track in ('school','college','entrance','central','punjab','banking','railway','defence','teaching','abroad','skill'))` |
+| track | text | no | | `check (track in ('school','college','entrance','govt','abroad','skill'))` |
 | classes | text[] | no | `'{}'` | The entry's picked LEVEL_GROUPS option keys, all from the same group as `track`; empty for `track = 'skill'` |
-| subjects | text[] | no | `'{}'` | |
+| subjects | text[] | no | `'{}'` | Required for `school`/`college`/`entrance`/`skill`; always empty for `govt`/`abroad` (CR2 §2 — the option picked already says enough, e.g. "SSC CGL", "IELTS") |
 | sort | integer | no | `0` | Display order within the teaching list |
 
 `listings.subjects` and `listings.classes` stay the union of all a listing's `teaching_entries`, rewritten on every save — the existing search (`subjects @> ...`, `classes @> ...`) keeps working unchanged.
@@ -328,6 +328,6 @@ Admin taps Approve on A2 → approveSignupAction(id)
 | `0002_requests_teacher_signup.sql` | `teaching_entries`, `requests`, `edit_tokens` tables; new `listings` columns (`serves_areas`, `area_other`, `experience_years`, `qualification_level`, `qualification`, `languages`, `headline`, `source`) + GIN index on `serves_areas` | 7 (introduced here; `teaching_entries`/`edit_tokens` aren't used until Phase 8) |
 | `0003_requests_share_number_consent.sql` | `requests.share_number_consent` (admin-ticked, gates whether "Send to teacher" includes the parent's phone) | 7 |
 | `0004_signup_rejection.sql` | `listings.rejected_at` (set by the admin's "Reject" on a `/join` sign-up, so it stops reappearing in "New sign-ups") | 8 |
-| `0005_level_groups.sql` | Widens `teaching_entries.track`'s check constraint from 3 values to one per `lib/config.ts` LEVEL_GROUPS group, plus `skill` (CR1) | CR1 |
+| `0005_level_groups.sql` | Widens `teaching_entries.track`'s check constraint to one value per `lib/config.ts` LEVEL_GROUPS group, plus `skill` (CR1: 10 groups + skill; edited in place by CR2, before ever being applied, to the final 6-group + skill set) | CR1/CR2 |
 
 `supabase/seed.sql` holds clearly fake sample listings (names starting with "Sample", phones `99999000xx`) and is run **only on the dev project**.

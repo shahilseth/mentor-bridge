@@ -28,6 +28,8 @@ export default function JoinStepTeaching({
   const [error, setError] = useState<string | null>(null);
 
   const showsServesAreas = draft.modes.includes("home");
+  // CR2 §3: Boards only makes sense once a School entry is in the teaching list.
+  const showsBoards = draft.teaching_entries.some((e) => e.track === "school");
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -46,22 +48,24 @@ export default function JoinStepTeaching({
         onChange={(entries) => setDraft((d) => ({ ...d, teaching_entries: entries }))}
       />
 
-      <div>
-        <span className="text-[15px] font-medium text-ink">Boards (optional)</span>
-        <div className="mt-1 grid grid-cols-3 gap-2">
-          {BOARDS.map((board) => (
-            <OptionBox
-              key={board}
-              type="checkbox"
-              name="boards"
-              value={board}
-              label={board}
-              checked={draft.boards.includes(board)}
-              onChange={(checked) => setDraft((d) => ({ ...d, boards: toggleValue(d.boards, board, checked) }))}
-            />
-          ))}
+      {showsBoards && (
+        <div>
+          <span className="text-[15px] font-medium text-ink">Boards (optional)</span>
+          <div className="mt-1 grid grid-cols-3 gap-2">
+            {BOARDS.map((board) => (
+              <OptionBox
+                key={board}
+                type="checkbox"
+                name="boards"
+                value={board}
+                label={board}
+                checked={draft.boards.includes(board)}
+                onChange={(checked) => setDraft((d) => ({ ...d, boards: toggleValue(d.boards, board, checked) }))}
+              />
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       <div>
         <span className="text-[15px] font-medium text-ink">Mode</span>

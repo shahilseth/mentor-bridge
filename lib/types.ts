@@ -45,22 +45,13 @@ export type Listing = {
 
 /**
  * One "add to teaching list" entry (app_flow.md J2; schema.md §3 `teaching_entries`).
- * CR1: one track per `lib/config.ts` LEVEL_GROUPS group, plus "skill" (which has no
- * class/exam dimension at all — it's a separate SUBJECTS group). Keep in sync with
- * LEVEL_GROUPS' group keys; migration 0005 constrains teaching_entries.track to these.
+ * One track per `lib/config.ts` LEVEL_GROUPS group, plus "skill" (which has no class/exam
+ * dimension at all — it's a separate SUBJECTS group). Keep in sync with LEVEL_GROUPS'
+ * group keys; migration 0005 constrains teaching_entries.track to these. CR2 collapsed
+ * CR1's 10 groups to 6 tracks (school/college/entrance/govt/abroad/skill) — "govt" merges
+ * the old central/punjab/railway/defence/teaching/banking tracks into one.
  */
-export type TeachingTrack =
-  | "school"
-  | "college"
-  | "entrance"
-  | "central"
-  | "punjab"
-  | "banking"
-  | "railway"
-  | "defence"
-  | "teaching"
-  | "abroad"
-  | "skill";
+export type TeachingTrack = "school" | "college" | "entrance" | "govt" | "abroad" | "skill";
 
 /** Shape kept in a JoinDraft / the admin form's client state — no id or sort yet. */
 export type TeachingEntry = {

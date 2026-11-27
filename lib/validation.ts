@@ -10,6 +10,7 @@ import {
   MODES,
   OTHER_AREA,
   QUALIFICATIONS,
+  SUBJECTLESS_GROUPS,
   SUBJECTS,
   TIMINGS,
   allLevelKeys,
@@ -481,10 +482,11 @@ export const emptyRequestFormInput: RequestFormInput = {
 
 /**
  * Shared by /join (P8.6) and the admin listing form (P8.8) — both build a listing from a
- * `TeachingEntry[]` via components/TeachingList.tsx (app_flow.md J2, schema.md §3). CR1:
- * `track` is one value per `lib/config.ts` LEVEL_GROUPS group ("school", "punjab", ...),
- * plus "skill" (no class/exam dimension at all — a separate SUBJECTS group). Migration
- * 0005 widens teaching_entries.track to this set.
+ * `TeachingEntry[]` via components/TeachingList.tsx (app_flow.md J2, schema.md §3). `track`
+ * is one value per `lib/config.ts` LEVEL_GROUPS group ("school", "govt", ...), plus "skill"
+ * (no class/exam dimension at all — a separate SUBJECTS group). Migration 0005 widens
+ * teaching_entries.track to this set. CR2: SUBJECTLESS_GROUPS ("govt", "abroad") don't
+ * need a subject — the option picked (e.g. "SSC CGL", "IELTS") already says enough.
  */
 export function validateTeachingEntries(
   entries: TeachingEntry[],
@@ -492,11 +494,14 @@ export function validateTeachingEntries(
   if (entries.length === 0) return { ok: false, error: "Add at least one thing you teach." };
 
   for (const entry of entries) {
-    if (entry.subjects.length === 0 || !entry.subjects.every((s) => subjectValues.has(s))) {
-      return { ok: false, error: "Each teaching list entry needs at least one subject from the list." };
+    if (!entry.subjects.every((s) => subjectValues.has(s))) {
+      return { ok: false, error: "Each teaching list entry needs subjects from the list." };
     }
 
     if (entry.track === "skill") {
+      if (entry.subjects.length === 0) {
+        return { ok: false, error: "Each teaching list entry needs at least one subject from the list." };
+      }
       if (entry.classes.length > 0) return { ok: false, error: "A skills entry doesn't take a class." };
       continue;
     }
@@ -507,6 +512,10 @@ export function validateTeachingEntries(
     const groupKeys = new Set(group.options.map((o) => o.key));
     if (entry.classes.length === 0 || !entry.classes.every((c) => groupKeys.has(c))) {
       return { ok: false, error: `Each ${group.label} entry needs at least one option from the list.` };
+    }
+
+    if (!SUBJECTLESS_GROUPS.has(entry.track) && entry.subjects.length === 0) {
+      return { ok: false, error: "Each teaching list entry needs at least one subject from the list." };
     }
   }
 

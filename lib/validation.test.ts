@@ -463,6 +463,28 @@ describe("validateTeachingEntries", () => {
     const result = validateTeachingEntries([{ ...schoolEntry, track: "made-up" as TeachingEntry["track"] }]);
     expect(result.ok).toBe(false);
   });
+
+  // CR2 §2: Government jobs and Study abroad don't need a subject — the option picked
+  // (e.g. "SSC CGL", "IELTS") already says enough.
+  it("accepts a govt entry with no subjects", () => {
+    const result = validateTeachingEntries([{ track: "govt", classes: ["ssc"], subjects: [] }]);
+    expect(result.ok).toBe(true);
+  });
+
+  it("accepts an abroad entry with no subjects", () => {
+    const result = validateTeachingEntries([{ track: "abroad", classes: ["ielts"], subjects: [] }]);
+    expect(result.ok).toBe(true);
+  });
+
+  it("still requires at least one option for a govt entry", () => {
+    const result = validateTeachingEntries([{ track: "govt", classes: [], subjects: [] }]);
+    expect(result.ok).toBe(false);
+  });
+
+  it("accepts a govt entry covering both the main list and Banking", () => {
+    const result = validateTeachingEntries([{ track: "govt", classes: ["ssc", "bank"], subjects: [] }]);
+    expect(result.ok).toBe(true);
+  });
 });
 
 describe("teachingEntriesUnion", () => {
