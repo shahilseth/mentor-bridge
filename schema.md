@@ -172,8 +172,9 @@ alter table taps     enable row level security;
 | headline | text | yes | | ≤ 80 chars |
 | source | text | no | `'admin'` | `check (source in ('admin','self'))` — `self` = came in through `/join` |
 | rejected_at | timestamptz | yes | | Migration `0004`. Set by the admin's "Reject" on a `/join` sign-up (A2 "New sign-ups"), so it stops reappearing there; never set on `source='admin'` listings |
+| submission_token | text | yes | | Migration `0006`, CR3. Random token the `/join` client generates once per draft; `unique` (partial, where not null) so a resubmission after a step-5 error finds the listing already created instead of inserting a duplicate. Never set on `source='admin'` listings |
 
-New index: GIN on `serves_areas` (array-contains search, same pattern as `subjects`/`classes`).
+New index: GIN on `serves_areas` (array-contains search, same pattern as `subjects`/`classes`). Partial unique index on `submission_token` (migration `0006`).
 
 ### `teaching_entries`
 
@@ -329,5 +330,6 @@ Admin taps Approve on A2 → approveSignupAction(id)
 | `0003_requests_share_number_consent.sql` | `requests.share_number_consent` (admin-ticked, gates whether "Send to teacher" includes the parent's phone) | 7 |
 | `0004_signup_rejection.sql` | `listings.rejected_at` (set by the admin's "Reject" on a `/join` sign-up, so it stops reappearing in "New sign-ups") | 8 |
 | `0005_level_groups.sql` | Widens `teaching_entries.track`'s check constraint to one value per `lib/config.ts` LEVEL_GROUPS group, plus `skill` (CR1: 10 groups + skill; edited in place by CR2, before ever being applied, to the final 6-group + skill set) | CR1/CR2 |
+| `0006_join_submission_token.sql` | `listings.submission_token` + partial unique index — makes a `/join` submission idempotent (CR3) | CR3 |
 
 `supabase/seed.sql` holds clearly fake sample listings (names starting with "Sample", phones `99999000xx`) and is run **only on the dev project**.

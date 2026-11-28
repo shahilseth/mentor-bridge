@@ -79,6 +79,7 @@ export async function createListingAction(
     consent_at: consentGiven ? new Date().toISOString() : null,
     last_verified_at: null,
     rejected_at: null,
+    submission_token: null,
   });
 
   await replaceTeachingEntries(listing.id, teaching_entries);

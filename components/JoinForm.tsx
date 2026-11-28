@@ -60,6 +60,7 @@ const emptyDraft: JoinDraft = {
   headline: "",
   about: "",
   consent: false,
+  submission_token: "",
   ref_code: "",
   whatsapp_url: "",
 };

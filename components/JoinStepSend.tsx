@@ -33,7 +33,11 @@ export default function JoinStepSend({
       return;
     }
     started.current = true;
-    createSignupAction(draft)
+    // CR3: generated once and persisted so a resubmission (the save errors out client-side
+    // but actually landed) is matched to the existing listing instead of creating a duplicate.
+    const token = draft.submission_token || crypto.randomUUID();
+    if (!draft.submission_token) setDraft((d) => ({ ...d, submission_token: token }));
+    createSignupAction({ ...draft, submission_token: token })
       .then((result) => {
         if (result.ok) {
           setDraft((d) => ({ ...d, ref_code: result.refCode, whatsapp_url: result.whatsappUrl }));

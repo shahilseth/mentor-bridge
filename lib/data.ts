@@ -210,6 +210,8 @@ export async function replaceTeachingEntries(listingId: string, entries: Teachin
 }
 
 export type NewSignup = {
+  /** CR3 idempotency key — see Listing.submission_token. */
+  submission_token: string;
   kind: Listing["kind"];
   name: string;
   contact_person: string | null;
@@ -234,13 +236,36 @@ export type NewSignup = {
   teaching_entries: TeachingEntry[];
 };
 
-/** J5 "Send" (app_flow.md, schema.md §4.8): saves unpublished, source='self'. */
+/** A /join submission already saved under this token (CR3) — null if this is the first attempt. */
+export async function findSignupByToken(token: string): Promise<Listing | null> {
+  const { data, error } = await getClient().from("listings").select("*").eq("submission_token", token).maybeSingle();
+  if (error) throw error;
+  return (data as Listing) ?? null;
+}
+
+/**
+ * J5 "Send" (app_flow.md, schema.md §4.8): saves unpublished, source='self'.
+ *
+ * CR3: this is two separate writes (the listing, then its teaching_entries rows) with no
+ * database transaction tying them together. Two failure modes that bug produced, both fixed
+ * here: (1) a resubmission after a client-perceived error — e.g. the first attempt's response
+ * never reached the browser — would insert a second listing, so every call first checks
+ * `submission_token` and returns the existing listing instead of inserting again; (2) if
+ * replaceTeachingEntries fails *after* the listing insert already committed, the teacher saw
+ * an error but the sign-up still showed up in admin's "New sign-ups" — now that failure deletes
+ * the just-created listing before rethrowing, so a reported failure always means nothing was
+ * saved, and a reported success always means both writes landed.
+ */
 export async function createSignup(input: NewSignup): Promise<Listing> {
+  const existing = await findSignupByToken(input.submission_token);
+  if (existing) return existing;
+
   const slug = await uniqueSlug(slugify(input.name));
   const refCode = await nextRefCode();
   const { subjects, classes } = teachingEntriesUnion(input.teaching_entries);
 
   const listing = await createListing({
+    submission_token: input.submission_token,
     slug,
     ref_code: refCode,
     kind: input.kind,
@@ -274,7 +299,12 @@ export async function createSignup(input: NewSignup): Promise<Listing> {
     source: "self",
   });
 
-  await replaceTeachingEntries(listing.id, input.teaching_entries);
+  try {
+    await replaceTeachingEntries(listing.id, input.teaching_entries);
+  } catch (err) {
+    await getClient().from("listings").delete().eq("id", listing.id);
+    throw err;
+  }
 
   return listing;
 }

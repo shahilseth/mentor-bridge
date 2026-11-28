@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { createSignup } from "@/lib/data";
 import { signupWhatsappMessage, waUrlForNumber } from "@/lib/format";
 import type { JoinDraft } from "@/lib/types";
@@ -23,8 +24,15 @@ export async function createSignupAction(draft: JoinDraft): Promise<CreateSignup
   if (!adminWhatsapp) throw new Error("ADMIN_WHATSAPP must be set");
 
   const v = result.value;
+  // CR3: the client always sends one, but a submission token is not something the server
+  // should trust blindly — fall back to a fresh one rather than reject the submission.
+  const submissionToken =
+    typeof draft.submission_token === "string" && draft.submission_token.length > 0
+      ? draft.submission_token
+      : randomUUID();
 
   const listing = await createSignup({
+    submission_token: submissionToken,
     kind: v.kind,
     name: v.name,
     contact_person: v.contact_person,
