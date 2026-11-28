@@ -42,7 +42,7 @@ Next.js on Vercel ────────────────────�
 | Method & path | Auth | Purpose | Request | Response |
 |---|---|---|---|---|
 | `POST /api/tap` | none | Record a Call or WhatsApp tap | body (text/plain JSON): `{ "slug": string, "channel": "whatsapp" \| "call" }` | `204` recorded or ignored (bot); `400` bad body; `404` unknown or unpublished slug |
-| `GET /api/qr/[slug]` | admin cookie | PNG QR code of `${SITE_URL}/t/${slug}` | — | `image/png`, `Content-Disposition: attachment; filename="<slug>-qr.png"`; `401` if not admin; `404` unknown slug |
+| `GET /api/qr/[slug]` | none (CR5) | PNG QR code of `${SITE_URL}/t/${slug}?src=qr` — public for a published listing; unpublished drafts still need the admin cookie | — | `image/png`, `Content-Disposition: attachment; filename="<slug>-qr.png"`; `404` unknown/unpublished slug and not admin |
 
 `/api/tap` rules:
 - Called from the client with `navigator.sendBeacon` (fallback: `fetch` with `keepalive`). The button's own `href` (`wa.me` / `tel:`) does the navigation, so logging failures never block contact.
@@ -76,8 +76,8 @@ No third-party APIs (payments, SMS, maps) in V0.
 
 | Who | How | Can do |
 |---|---|---|
-| Public visitor | No auth | Read published listings; POST taps |
-| Admin | Single password in env `ADMIN_PASSWORD`. On login, set cookie `admin_session` = HMAC-SHA256(key = password, message = `"dhuri-admin-session-v1"`), `httpOnly`, `secure` in production, `sameSite=lax`, 30-day expiry | Everything under `/admin` and `/api/qr` |
+| Public visitor | No auth | Read published listings; POST taps; GET a published listing's QR PNG and poster page (`/t/[slug]/poster`, CR5) |
+| Admin | Single password in env `ADMIN_PASSWORD`. On login, set cookie `admin_session` = HMAC-SHA256(key = password, message = `"dhuri-admin-session-v1"`), `httpOnly`, `secure` in production, `sameSite=lax`, 30-day expiry | Everything under `/admin`; `/api/qr` for an unpublished draft (public already covers published) |
 | Teacher (V1) | Private edit link `/edit/<token>`; token = 32 random bytes, base64url; only its SHA-256 hash is stored | Edit own listing; name/phone changes go to approval |
 
 Rules:
@@ -121,7 +121,7 @@ app/
   layout.tsx, globals.css, page.tsx (home + search), not-found.tsx, manifest.ts
   t/[slug]/page.tsx                  listing page
   api/tap/route.ts                   tap logging
-  api/qr/[slug]/route.ts             QR PNG (admin)
+  api/qr/[slug]/route.ts             QR PNG (public for published, CR5)
   admin/login/page.tsx
   admin/page.tsx                     dashboard
   admin/new/page.tsx

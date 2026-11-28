@@ -51,7 +51,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={inter.variable}>
       <body className="flex min-h-[100dvh] flex-col">
-        <header className="sticky top-0 z-10 flex h-[58px] items-center justify-between border-b border-line bg-white px-4 md:h-16 md:px-6">
+        <header className="sticky top-0 z-10 flex h-[58px] items-center justify-between border-b border-line bg-white px-4 print:hidden md:h-16 md:px-6">
           <Link href="/" className="flex items-center gap-2">
             <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] bg-gradient-to-br from-blue-600 to-blue-800">
               <MortarboardIcon />
@@ -69,7 +69,7 @@ export default function RootLayout({
           </Link>
         </header>
         <main className="flex-1">{children}</main>
-        <footer className="px-4 pb-6 pt-6 text-[13px] text-ink-3">
+        <footer className="px-4 pb-6 pt-6 text-[13px] text-ink-3 print:hidden">
           {/* TODO: make "Message us on WhatsApp" a real wa.me link once the owner's
               contact number has an env var (not yet in tech_spec.md §6) */}
           Are you a teacher in Dhuri? Get listed for free. Message us on

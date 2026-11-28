@@ -9,6 +9,9 @@ import {
   levelsGrouped,
   levelsSummary,
   modeLabel,
+  posterUrl,
+  posterWhatsappMessage,
+  qrTargetUrl,
   requestOutreachMessage,
   requestSummary,
   requestWhatsappMessage,
@@ -178,6 +181,26 @@ describe("whatsappMessage, whatsappUrl, telUrl", () => {
 describe("waUrlForNumber", () => {
   it("builds a wa.me URL without adding a country-code prefix", () => {
     expect(waUrlForNumber("919988776655", "Hi there")).toBe("https://wa.me/919988776655?text=Hi%20there");
+  });
+});
+
+describe("qrTargetUrl (CR5)", () => {
+  it("tags the listing URL with ?src=qr", () => {
+    expect(qrTargetUrl("sample-teacher")).toBe("http://localhost:3000/t/sample-teacher?src=qr");
+  });
+});
+
+describe("posterUrl (CR5)", () => {
+  it("points at the listing's /poster page", () => {
+    expect(posterUrl("sample-teacher")).toBe("http://localhost:3000/t/sample-teacher/poster");
+  });
+});
+
+describe("posterWhatsappMessage (CR5)", () => {
+  it("includes the poster link", () => {
+    expect(posterWhatsappMessage("http://localhost:3000/t/sample-teacher/poster")).toContain(
+      "http://localhost:3000/t/sample-teacher/poster",
+    );
   });
 });
 

@@ -7,6 +7,7 @@ import ListingForm from "@/components/ListingForm";
 import { requireAdmin } from "@/lib/auth";
 import { SITE_URL } from "@/lib/config";
 import { getListingById, listTeachingEntriesByListingId } from "@/lib/data";
+import { posterUrl, posterWhatsappMessage, whatsappUrl } from "@/lib/format";
 import { listingToFormInput } from "@/lib/validation";
 import { updateListingAction } from "../actions";
 
@@ -31,6 +32,8 @@ export default async function EditListingPage({
 
   const publicUrl = `${SITE_URL}/t/${listing.slug}`;
   const editUrl = editToken ? `${SITE_URL}/edit/${editToken}` : null;
+  const teacherPoster = posterUrl(listing.slug);
+  const sendPosterUrl = whatsappUrl(listing.whatsapp ?? listing.phone, posterWhatsappMessage(teacherPoster));
   const boundUpdateAction = updateListingAction.bind(null, listing.id);
 
   return (
@@ -50,9 +53,10 @@ export default async function EditListingPage({
         {editUrl && (
           <div className="mt-4 rounded-md border-[1.5px] border-tint-2 bg-amber-tint p-4">
             <p className="text-[14px] font-semibold text-ink">
-              Private edit link — copy and send this now. It won&apos;t be shown again.
+              Approved. Send the teacher these two links now — the edit link won&apos;t be shown again.
             </p>
-            <div className="mt-2 flex items-center gap-3">
+            <p className="mt-3 text-[13px] font-semibold text-ink-2">Private edit link</p>
+            <div className="mt-1 flex items-center gap-3">
               <a
                 href={editUrl}
                 target="_blank"
@@ -62,6 +66,18 @@ export default async function EditListingPage({
                 {editUrl}
               </a>
               <CopyLinkButton url={editUrl} />
+            </div>
+            <p className="mt-3 text-[13px] font-semibold text-ink-2">QR poster, for their academy or home</p>
+            <div className="mt-1 flex items-center gap-3">
+              <a
+                href={teacherPoster}
+                target="_blank"
+                rel="noreferrer"
+                className="flex-1 truncate text-[15px] font-semibold text-blue-700 underline"
+              >
+                {teacherPoster}
+              </a>
+              <CopyLinkButton url={teacherPoster} />
             </div>
           </div>
         )}
@@ -78,7 +94,7 @@ export default async function EditListingPage({
           <CopyLinkButton url={publicUrl} />
         </div>
 
-        <div className="mt-4 flex items-center gap-4 rounded-md border border-line bg-white p-4">
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-md border border-line bg-white p-4">
           <Image
             src={`/api/qr/${listing.slug}`}
             alt="QR code linking to the public listing page"
@@ -87,12 +103,30 @@ export default async function EditListingPage({
             unoptimized
             className="rounded-sm"
           />
-          <a
-            href={`/api/qr/${listing.slug}`}
-            className="flex h-10 items-center rounded-md border-[1.5px] border-line bg-white px-3 text-[14px] font-semibold text-blue-700"
-          >
-            Download QR
-          </a>
+          <div className="flex flex-wrap gap-2">
+            <a
+              href={`/api/qr/${listing.slug}`}
+              className="flex h-10 items-center rounded-md border-[1.5px] border-line bg-white px-3 text-[14px] font-semibold text-blue-700"
+            >
+              Download QR
+            </a>
+            <a
+              href={`/t/${listing.slug}/poster`}
+              target="_blank"
+              rel="noreferrer"
+              className="flex h-10 items-center rounded-md border-[1.5px] border-line bg-white px-3 text-[14px] font-semibold text-blue-700"
+            >
+              View poster
+            </a>
+            <a
+              href={sendPosterUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="flex h-10 items-center rounded-md bg-gradient-to-b from-blue-600 to-blue-700 px-3 text-[14px] font-bold text-white shadow-btn"
+            >
+              Send poster to teacher
+            </a>
+          </div>
         </div>
 
         <div className="mt-6">

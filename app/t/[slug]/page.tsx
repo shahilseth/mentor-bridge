@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import ContactButtons from "@/components/ContactButtons";
 import ListingDetailsSheet from "@/components/ListingDetailsSheet";
+import ShareCard from "@/components/ShareCard";
 import { APP_NAME, CITY, SITE_URL } from "@/lib/config";
 import { getListingBySlug } from "@/lib/data";
 import {
@@ -155,12 +156,7 @@ export default async function ListingPage({
 
       <p className="mt-4 text-[13px] text-ink-3">Ref {listing.ref_code}</p>
 
-      <a
-        href={shareWaUrl}
-        className="mt-4 flex h-[54px] items-center justify-center rounded-md border-[1.5px] border-line bg-white text-[16px] font-bold text-blue-700"
-      >
-        Share this page on WhatsApp
-      </a>
+      <ShareCard slug={listing.slug} name={listing.name} publicUrl={`${SITE_URL}/t/${listing.slug}`} shareWaUrl={shareWaUrl} />
 
       <div
         className="fixed inset-x-0 bottom-0 border-t border-line bg-white/96 px-4 py-3"

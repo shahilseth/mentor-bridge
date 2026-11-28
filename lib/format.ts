@@ -1,5 +1,5 @@
 /** Turns raw listing data into the plain-English text design.md specifies. */
-import { APP_NAME, AREAS, LEVEL_GROUPS, QUALIFICATIONS, STALE_AFTER_DAYS, SUBJECTS, levelByKey } from "./config";
+import { APP_NAME, AREAS, LEVEL_GROUPS, QUALIFICATIONS, SITE_URL, STALE_AFTER_DAYS, SUBJECTS, levelByKey } from "./config";
 
 function rupees(amount: number): string {
   return `₹${amount.toLocaleString("en-IN")}`;
@@ -178,6 +178,25 @@ export function shareUrl(name: string, listingUrl: string): string {
 /** wa.me link for an already-international number, e.g. ADMIN_WHATSAPP ("91XXXXXXXXXX") — unlike intl(), doesn't add a "91" prefix. */
 export function waUrlForNumber(internationalPhone: string, message: string): string {
   return `https://wa.me/${internationalPhone}?text=${encodeURIComponent(message)}`;
+}
+
+/**
+ * The URL printed or encoded wherever a listing's QR code appears (CR5) — tags scans with
+ * `?src=qr` so a future pass can tell them apart from other visits. Actually *recording* that
+ * on a tap would need a new `taps` column (noted as a follow-up in tracker.md, not done here).
+ */
+export function qrTargetUrl(slug: string): string {
+  return `${SITE_URL}/t/${slug}?src=qr`;
+}
+
+/** The printable poster page for a listing (CR5). */
+export function posterUrl(slug: string): string {
+  return `${SITE_URL}/t/${slug}/poster`;
+}
+
+/** Admin's "Send poster to teacher" wa.me message (CR5). */
+export function posterWhatsappMessage(posterLink: string): string {
+  return `Hi, here's your ${APP_NAME} poster. Print it and put it up at your academy or home so parents can scan it and find you: ${posterLink}`;
 }
 
 /** Display label for a stored area value, or the free-text village name when "Other village" was picked. */
