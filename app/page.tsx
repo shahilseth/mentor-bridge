@@ -1,6 +1,18 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import ListingCard from "@/components/ListingCard";
-import { AREAS, CITY, LEVEL_GROUPS, MODES, SUBJECTS, groupByKey, groupOfLevel, levelByKey } from "@/lib/config";
+import {
+  AREAS,
+  CITY,
+  GOVT_SUBGROUPS,
+  LEVEL_GROUPS,
+  MODES,
+  SUBJECTS,
+  groupOfLevel,
+  levelByKey,
+  optionKeysForGroupKey,
+  subgroupByKey,
+} from "@/lib/config";
 import { getLevelCounts, searchListings } from "@/lib/data";
 import { modeLabel } from "@/lib/format";
 import type { SearchFilters } from "@/lib/types";
@@ -22,22 +34,40 @@ const EXAM_LIKE_GROUP_KEYS = new Set(["entrance", "govt", "abroad"]);
 // CR1 §5: the home page's second quick-link row excludes these two.
 const QUICK_ROW_EXCLUDED_GROUPS = new Set(["school", "college"]);
 
+// CR4: the 5 government-job groups CR1 originally split out, before CR2 merged them all into
+// one "govt" track two days earlier — kept so a URL bookmarked in that window still lands
+// somewhere sensible instead of falling back to "no filter". "teaching" (CR1's "Teaching
+// exams" group) isn't named in CR4's own list but maps the same way for the same reason.
+const LEGACY_GROUP_REDIRECTS: Record<string, string> = {
+  central: "gov_upsc_pcs_ssc",
+  punjab: "gov_punjab",
+  railway: "gov_rrb",
+  banking: "gov_banking",
+  defence: "gov_army",
+  teaching: "gov_teaching",
+};
+
 function pick(value: string | string[] | undefined): string | undefined {
   return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
-/** A valid `level` param is either a known option key, or "group:<groupKey>" for a known group. */
+/** A valid `level` param is either a known option key, "group:<groupKey>" for a known top-level
+ * group, or (CR4) "group:<subgroupKey>" for one of GOVT_SUBGROUPS' finer buttons. */
 function parseLevel(raw: string | undefined): string | undefined {
   if (!raw) return undefined;
   if (raw.startsWith("group:")) {
-    return groupByKey(raw.slice("group:".length)) ? raw : undefined;
+    return optionKeysForGroupKey(raw.slice("group:".length)) ? raw : undefined;
   }
   return levelByKey(raw) ? raw : undefined;
 }
 
 function levelGroupKey(level: string | undefined): string | undefined {
   if (!level) return undefined;
-  if (level.startsWith("group:")) return level.slice("group:".length);
+  if (level.startsWith("group:")) {
+    const key = level.slice("group:".length);
+    // CR4: a govt subgroup is still subjectless, same as "govt" itself (EXAM_LIKE_GROUP_KEYS).
+    return subgroupByKey(key) ? "govt" : key;
+  }
   return groupOfLevel(level)?.key;
 }
 
@@ -105,17 +135,70 @@ export default async function Home({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
+
+  // CR4: a URL from before CR4 shipped (or further back, from before CR2 merged CR1's 5
+  // groups into one "govt" track) lands on the closest matching new group instead of 500ing
+  // or silently losing the filter.
+  const rawLevel = pick(params.level);
+  if (rawLevel?.startsWith("group:")) {
+    const mapped = LEGACY_GROUP_REDIRECTS[rawLevel.slice("group:".length)];
+    if (mapped) {
+      const qs = new URLSearchParams();
+      for (const [key, value] of Object.entries(params)) {
+        if (key === "level" || typeof value !== "string" || !value) continue;
+        qs.set(key, value);
+      }
+      qs.set("level", `group:${mapped}`);
+      redirect(`/?${qs.toString()}`);
+    }
+  }
+
   const filters = parseFilters(params);
   const [listings, levelCounts] = await Promise.all([searchListings(filters), getLevelCounts()]);
   const hasFilters = Object.values(filters).some(Boolean);
   const otherSubjects = SUBJECT_OPTIONS.filter((o) => !POPULAR_SUBJECTS.includes(o.value));
 
-  // CR1 §4: only options (and groups) with at least one published listing are offered,
-  // each showing its count; a group with 2+ visible options also gets an "All <group>" option.
-  const visibleGroups = LEVEL_GROUPS.map((group) => ({
-    group,
-    options: group.options.filter((o) => (levelCounts.optionCounts[o.key] ?? 0) > 0),
+  // CR4: Government jobs' options are offered as its 6 GOVT_SUBGROUPS instead of one flat
+  // list — each becomes its own <optgroup> in the <select> below, in place of a single
+  // "Government jobs" one. Every other group keeps CR1's original "one group, one optgroup".
+  const visibleGroups = LEVEL_GROUPS.filter((g) => g.key !== "govt")
+    .map((group) => ({
+      group,
+      options: group.options.filter((o) => (levelCounts.optionCounts[o.key] ?? 0) > 0),
+    }))
+    .filter((g) => g.options.length > 0);
+
+  const visibleGovtSubgroups = GOVT_SUBGROUPS.map((subgroup) => ({
+    subgroup,
+    options: subgroup.optionKeys.map(levelByKey).filter((o) => o && (levelCounts.optionCounts[o.key] ?? 0) > 0) as {
+      key: string;
+      label: string;
+    }[],
   })).filter((g) => g.options.length > 0);
+
+  // One <optgroup> spec per visible group, in LEVEL_GROUPS' display order, with "Government
+  // jobs" expanded into its 6 GOVT_SUBGROUPS entries (CR4) instead of one combined optgroup.
+  const visibleGroupsByKey = new Map(visibleGroups.map((g) => [g.group.key, g]));
+  const levelOptgroups = LEVEL_GROUPS.flatMap((levelGroup) => {
+    if (levelGroup.key === "govt") {
+      return visibleGovtSubgroups.map(({ subgroup, options }) => ({
+        key: subgroup.key,
+        label: subgroup.label,
+        allCount: levelCounts.subgroupCounts[subgroup.key] ?? 0,
+        options,
+      }));
+    }
+    const visible = visibleGroupsByKey.get(levelGroup.key);
+    if (!visible) return [];
+    return [
+      {
+        key: levelGroup.key,
+        label: levelGroup.label,
+        allCount: levelCounts.groupCounts[levelGroup.key] ?? 0,
+        options: visible.options,
+      },
+    ];
+  });
 
   // CR1 §5: up to 3 groups (excluding school/college) with the most published listings.
   const quickGroups = LEVEL_GROUPS.filter(
@@ -193,11 +276,11 @@ export default async function Home({
           <Field label="Class / Exam">
             <select name="level" defaultValue={filters.level ?? ""} className={selectClass}>
               <option value="">All classes and exams</option>
-              {visibleGroups.map(({ group, options }) => (
-                <optgroup key={group.key} label={group.label}>
+              {levelOptgroups.map(({ key, label, allCount, options }) => (
+                <optgroup key={key} label={label}>
                   {options.length > 1 && (
-                    <option value={`group:${group.key}`}>
-                      All {group.label} ({levelCounts.groupCounts[group.key] ?? 0})
+                    <option value={`group:${key}`}>
+                      All {label} ({allCount})
                     </option>
                   )}
                   {options.map((option) => (

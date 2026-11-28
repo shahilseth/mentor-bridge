@@ -6,7 +6,7 @@
 import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { createHash, randomBytes } from "node:crypto";
-import { CITY, groupByKey, groupOfLevel } from "./config";
+import { CITY, groupOfLevel, optionKeysForGroupKey, subgroupOfOption } from "./config";
 import { slugify } from "./format";
 import type { Channel, Listing, RequestRecord, RequestStatus, SearchFilters, TapCounts, TeachingEntry } from "./types";
 import { teachingEntriesUnion } from "./validation";
@@ -34,8 +34,8 @@ export async function searchListings(filters: SearchFilters): Promise<Listing[]>
   if (filters.subject) query = query.contains("subjects", [filters.subject]);
   if (filters.level) {
     if (filters.level.startsWith("group:")) {
-      const group = groupByKey(filters.level.slice("group:".length));
-      if (group) query = query.overlaps("classes", group.options.map((o) => o.key));
+      const optionKeys = optionKeysForGroupKey(filters.level.slice("group:".length));
+      if (optionKeys) query = query.overlaps("classes", optionKeys);
     } else {
       query = query.contains("classes", [filters.level]);
     }
@@ -61,6 +61,8 @@ export type LevelCounts = {
   optionCounts: Record<string, number>;
   /** Listings count per group, counting a listing once even if it has several options in that group. */
   groupCounts: Record<string, number>;
+  /** CR4: listings count per GOVT_SUBGROUPS button, same one-per-listing counting rule. */
+  subgroupCounts: Record<string, number>;
 };
 
 /**
@@ -78,20 +80,27 @@ export async function getLevelCounts(): Promise<LevelCounts> {
 
   const optionCounts: Record<string, number> = {};
   const groupCounts: Record<string, number> = {};
+  const subgroupCounts: Record<string, number> = {};
 
   for (const row of (data ?? []) as { classes: string[] }[]) {
     const groupsSeen = new Set<string>();
+    const subgroupsSeen = new Set<string>();
     for (const key of row.classes ?? []) {
       optionCounts[key] = (optionCounts[key] ?? 0) + 1;
       const group = groupOfLevel(key);
       if (group) groupsSeen.add(group.key);
+      const subgroup = subgroupOfOption(key);
+      if (subgroup) subgroupsSeen.add(subgroup.key);
     }
     for (const groupKey of groupsSeen) {
       groupCounts[groupKey] = (groupCounts[groupKey] ?? 0) + 1;
     }
+    for (const subgroupKey of subgroupsSeen) {
+      subgroupCounts[subgroupKey] = (subgroupCounts[subgroupKey] ?? 0) + 1;
+    }
   }
 
-  return { optionCounts, groupCounts };
+  return { optionCounts, groupCounts, subgroupCounts };
 }
 
 /**

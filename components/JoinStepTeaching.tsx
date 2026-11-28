@@ -44,6 +44,7 @@ export default function JoinStepTeaching({
       <StepBackLink href={backHref} />
 
       <TeachingList
+        simplifiedGovt
         entries={draft.teaching_entries}
         onChange={(entries) => setDraft((d) => ({ ...d, teaching_entries: entries }))}
       />

@@ -48,6 +48,78 @@ function lvl(key: string, label: string, short?: string, section?: string): Leve
   return { key, label, short: short ?? label, section };
 }
 
+export type LevelSubgroup = {
+  key: string;
+  label: string;
+  /** Picking this subgroup's button tags a listing with every one of these option keys at once (CR4). */
+  optionKeys: string[];
+};
+
+/**
+ * CR4: the 6 tappable buttons /join's simplified Government-jobs picker shows, replacing the
+ * per-option chip picker there — picking one tags all of its optionKeys. The admin form keeps
+ * the detailed per-option chips (grouped into these same 6 boxes via each option's `section`,
+ * below), so a listing can still be narrowed down to e.g. just PSSSB. Keys stay the same as
+ * CR1/CR2 left them, except the new `insurance` option — no existing listing data changes.
+ * `gov_teaching` isn't in the CR's own list (owner confirmed adding it, 2026-11-29): CR2's
+ * `tet`/`master_cadre`/`ugc_net` ("teaching exams") don't fit any of the other 5 and would
+ * otherwise have no button at all.
+ */
+export const GOVT_SUBGROUPS: LevelSubgroup[] = [
+  { key: "gov_upsc_pcs_ssc", label: "UPSC / PCS / SSC", optionKeys: ["upsc", "ppsc", "ssc"] },
+  { key: "gov_punjab", label: "Punjab Based", optionKeys: ["psssb", "pb_police", "pspcl"] },
+  { key: "gov_rrb", label: "RRB", optionKeys: ["rrb_ntpc", "rrb_group_d", "rrb_alp"] },
+  { key: "gov_banking", label: "Banking / Insurance", optionKeys: ["bank", "rbi_grade_b", "insurance"] },
+  { key: "gov_army", label: "Army", optionKeys: ["agniveer", "nda_cds", "ssc_gd"] },
+  { key: "gov_teaching", label: "Teaching exams", optionKeys: ["tet", "master_cadre", "ugc_net"] },
+];
+
+/** Label/short text for each govt option key — membership itself lives in GOVT_SUBGROUPS above. */
+const GOVT_OPTION_TEXT: Record<string, { label: string; short?: string }> = {
+  upsc: { label: "UPSC (IAS / IPS)", short: "UPSC" },
+  ppsc: { label: "PPSC PCS", short: "PPSC" },
+  ssc: { label: "SSC (CGL / CHSL / MTS)", short: "SSC" },
+  psssb: { label: "PSSSB (Clerk / Patwari / Sr. Assistant)", short: "PSSSB" },
+  pb_police: { label: "Punjab Police (Constable / SI)", short: "Punjab Police" },
+  pspcl: { label: "PSPCL / PSTCL" },
+  rrb_ntpc: { label: "RRB NTPC" },
+  rrb_group_d: { label: "RRB Group D" },
+  rrb_alp: { label: "RRB ALP / Technician", short: "RRB ALP" },
+  bank: { label: "Bank PO / Clerk (IBPS, SBI)", short: "Bank PO/Clerk" },
+  rbi_grade_b: { label: "RBI / NABARD Grade B", short: "RBI Grade B" },
+  insurance: { label: "LIC / Insurance (AAO, Assistant)", short: "Insurance" },
+  agniveer: { label: "Agniveer (Army / Navy / Air Force)", short: "Agniveer" },
+  nda_cds: { label: "NDA / CDS / AFCAT", short: "NDA/CDS" },
+  ssc_gd: { label: "SSC GD / CAPF Constable", short: "SSC GD" },
+  tet: { label: "CTET / PSTET", short: "CTET/PSTET" },
+  master_cadre: { label: "Master Cadre / Lecturer Cadre", short: "Master Cadre" },
+  ugc_net: { label: "UGC NET" },
+};
+
+const GOVT_OPTIONS: LevelOption[] = GOVT_SUBGROUPS.flatMap((subgroup) =>
+  subgroup.optionKeys.map((key) => lvl(key, GOVT_OPTION_TEXT[key].label, GOVT_OPTION_TEXT[key].short, subgroup.label)),
+);
+
+/** The GOVT_SUBGROUPS entry a given option key belongs to, if any. */
+export function subgroupOfOption(key: string): LevelSubgroup | undefined {
+  return GOVT_SUBGROUPS.find((s) => s.optionKeys.includes(key));
+}
+
+/** The GOVT_SUBGROUPS entry with this *subgroup* key, e.g. "gov_punjab". */
+export function subgroupByKey(key: string): LevelSubgroup | undefined {
+  return GOVT_SUBGROUPS.find((s) => s.key === key);
+}
+
+/**
+ * Option keys for a `group:<key>` filter value — either a top-level LEVEL_GROUPS group or
+ * (CR4) one of GOVT_SUBGROUPS' finer buttons. Undefined means the key isn't a real group.
+ */
+export function optionKeysForGroupKey(key: string): string[] | undefined {
+  const group = groupByKey(key);
+  if (group) return group.options.map((o) => o.key);
+  return subgroupByKey(key)?.optionKeys;
+}
+
 /**
  * Class/exam options a listing can be tagged with (CR1, replacing the old flat CLASSES
  * list; CR2 collapsed CR1's 10 groups to 6 — School, College, Entrance exams, Government
@@ -103,28 +175,10 @@ export const LEVEL_GROUPS: LevelGroup[] = [
   {
     key: "govt",
     label: "Government jobs",
-    // CR2: merges CR1's central/punjab/railway/defence/teaching groups into one flat list
-    // (central and state no longer split apart), plus Banking — kept in its own `section`
-    // so it renders as a separate box, but still the same `govt` track (no subject picker).
-    options: [
-      lvl("upsc", "UPSC (IAS / IPS)", "UPSC"),
-      lvl("ssc", "SSC (CGL / CHSL / MTS)", "SSC"),
-      lvl("ppsc", "PPSC PCS", "PPSC"),
-      lvl("psssb", "PSSSB (Clerk / Patwari / Sr. Assistant)", "PSSSB"),
-      lvl("pb_police", "Punjab Police (Constable / SI)", "Punjab Police"),
-      lvl("pspcl", "PSPCL / PSTCL"),
-      lvl("rrb_ntpc", "RRB NTPC"),
-      lvl("rrb_group_d", "RRB Group D"),
-      lvl("rrb_alp", "RRB ALP / Technician", "RRB ALP"),
-      lvl("agniveer", "Agniveer (Army / Navy / Air Force)", "Agniveer"),
-      lvl("nda_cds", "NDA / CDS / AFCAT", "NDA/CDS"),
-      lvl("ssc_gd", "SSC GD / CAPF Constable", "SSC GD"),
-      lvl("tet", "CTET / PSTET", "CTET/PSTET"),
-      lvl("master_cadre", "Master Cadre / Lecturer Cadre", "Master Cadre"),
-      lvl("ugc_net", "UGC NET"),
-      lvl("bank", "Bank PO / Clerk (IBPS, SBI)", "Bank PO/Clerk", "Banking"),
-      lvl("rbi_grade_b", "RBI / NABARD Grade B", "RBI Grade B", "Banking"),
-    ],
+    // CR4: options come from GOVT_SUBGROUPS below, which is the single source of truth for
+    // which option sits under which of the 6 named buttons — still one flat list and one
+    // `govt` track underneath (no schema change), same as CR2 left it.
+    options: GOVT_OPTIONS,
   },
   {
     key: "abroad",
@@ -135,8 +189,10 @@ export const LEVEL_GROUPS: LevelGroup[] = [
 
 /**
  * Splits a group's options into its main (unlabeled) box plus any labeled sub-boxes from
- * `section` (CR2 — currently only "Government jobs" has a "banking" section). Each
- * sub-box is still part of the same group/track; this only affects how TeachingList renders it.
+ * `section` (CR2; CR4 gave every "Government jobs" option a section, one per GOVT_SUBGROUPS,
+ * so that group's main box is now always empty). Each sub-box is still part of the same
+ * group/track; this only affects how TeachingList renders it. Empty boxes are dropped so an
+ * all-sectioned group (govt) doesn't render an empty unlabeled one.
  */
 export function sectionsOf(group: LevelGroup): { label: string | null; options: LevelOption[] }[] {
   const main = group.options.filter((o) => !o.section);
@@ -144,7 +200,7 @@ export function sectionsOf(group: LevelGroup): { label: string | null; options: 
   return [
     { label: null, options: main },
     ...sectionLabels.map((label) => ({ label, options: group.options.filter((o) => o.section === label) })),
-  ];
+  ].filter((s) => s.options.length > 0);
 }
 
 export function allLevelKeys(): string[] {

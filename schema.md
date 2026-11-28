@@ -82,7 +82,7 @@ erDiagram
 | phone | text | no | | 10 digits, no country code |
 | whatsapp | text | yes | | 10 digits; null = same as phone |
 | subjects | text[] | no | `'{}'` | Values from `lib/config.ts` |
-| classes | text[] | no | `'{}'` | e.g. `{"c9","c10","jee"}`. Values from `lib/config.ts` LEVEL_GROUPS — one of 6 grouped categories (School, College, Entrance exams, Government jobs — incl. Banking, Study abroad) — plus the separate "skill" track; each option's `key` is stable, never renamed once data exists (CR1, collapsed from 10 groups to 6 by CR2) |
+| classes | text[] | no | `'{}'` | e.g. `{"c9","c10","jee"}`. Values from `lib/config.ts` LEVEL_GROUPS — one of 6 grouped categories (School, College, Entrance exams, Government jobs, Study abroad) — plus the separate "skill" track; each option's `key` is stable, never renamed once data exists (CR1, collapsed from 10 groups to 6 by CR2). Government jobs' options are further split into 6 GOVT_SUBGROUPS (UPSC/PCS/SSC, Punjab Based, RRB, Banking/Insurance, Army, Teaching exams; CR4) — a UI-only grouping for picking and filtering, not a schema change: all 6 still save into the one `govt` track |
 | boards | text[] | no | `'{}'` | `PSEB`, `CBSE`, `ICSE` |
 | modes | text[] | no | `'{}'` | `academy`, `home`, `online` |
 | area | text | no | | Locality from config list (`lib/config.ts` AREAS — Dhuri town plus nearby villages, see implementation_plan.md P0.9) |
@@ -178,7 +178,7 @@ New index: GIN on `serves_areas` (array-contains search, same pattern as `subjec
 
 ### `teaching_entries`
 
-One row per "add to teaching list" entry in the `/join` form and the admin listing form's shared teaching-list component. CR1 (migration `0005`) widened `track` from 3 values to one per `lib/config.ts` LEVEL_GROUPS group, plus `skill` (which has no class/exam dimension — it pairs straight with the "Skills and extra classes" SUBJECTS group). CR2 then collapsed LEVEL_GROUPS from 10 groups to 6, including merging the old `central`/`punjab`/`railway`/`defence`/`teaching`/`banking` tracks into one `govt` track (Banking is still its own box in the UI, but the same track/entry) — edited migration `0005` in place rather than adding a new one, since it had never been applied anywhere.
+One row per "add to teaching list" entry in the `/join` form and the admin listing form's shared teaching-list component. CR1 (migration `0005`) widened `track` from 3 values to one per `lib/config.ts` LEVEL_GROUPS group, plus `skill` (which has no class/exam dimension — it pairs straight with the "Skills and extra classes" SUBJECTS group). CR2 then collapsed LEVEL_GROUPS from 10 groups to 6, including merging the old `central`/`punjab`/`railway`/`defence`/`teaching`/`banking` tracks into one `govt` track. CR4 split that `govt` track's options into 6 named GOVT_SUBGROUPS (UPSC/PCS/SSC, Punjab Based, RRB, Banking/Insurance, Army, Teaching exams) for picking (one tappable button per subgroup on `/join`) and filtering (one `<optgroup>` per subgroup on the public filter) — still no schema change, still the same single `govt` track/entry underneath. Migration `0005` was edited in place rather than adding a new one, since it had never been applied anywhere.
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|

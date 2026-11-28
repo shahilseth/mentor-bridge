@@ -1,9 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { LEVEL_GROUPS, SUBJECTLESS_GROUPS, SUBJECTS, groupByKey, sectionsOf, subjectsForClasses } from "@/lib/config";
+import {
+  GOVT_SUBGROUPS,
+  LEVEL_GROUPS,
+  SUBJECTLESS_GROUPS,
+  SUBJECTS,
+  groupByKey,
+  sectionsOf,
+  subjectsForClasses,
+} from "@/lib/config";
 import { levelsSummary, subjectLabel } from "@/lib/format";
 import type { TeachingEntry, TeachingTrack } from "@/lib/types";
+import CheckboxToggle from "./CheckboxToggle";
 import ChipToggle from "./ChipToggle";
 import SubjectPicker from "./SubjectPicker";
 
@@ -59,9 +68,16 @@ const EMPTY_SELECTION: PendingSelection = { classes: [], subjects: [] };
 export default function TeachingList({
   entries,
   onChange,
+  simplifiedGovt = false,
 }: {
   entries: TeachingEntry[];
   onChange: (entries: TeachingEntry[]) => void;
+  /**
+   * CR4: /join's Government-jobs tab shows one toggle button per GOVT_SUBGROUPS entry instead
+   * of the detailed per-option chips — picking one tags every option key it covers. The admin
+   * form leaves this false, keeping the detailed chips so a listing can be narrowed further.
+   */
+  simplifiedGovt?: boolean;
 }) {
   const [tab, setTab] = useState<TeachingTrack>("school");
   const [error, setError] = useState<string | null>(null);
@@ -130,6 +146,18 @@ export default function TeachingList({
 
   function setOtherSubjects(track: TeachingTrack, subjects: string[]) {
     setOtherSelections((current) => ({ ...current, [track]: { ...otherSelection(track), subjects } }));
+  }
+
+  /** CR4: toggles every option key in a GOVT_SUBGROUPS button together, not one at a time. */
+  function toggleGovtSubgroup(optionKeys: string[]) {
+    setOtherSelections((current) => {
+      const selection = otherSelection("govt" as TeachingTrack);
+      const allSelected = optionKeys.every((k) => selection.classes.includes(k));
+      const classes = allSelected
+        ? selection.classes.filter((k) => !optionKeys.includes(k))
+        : Array.from(new Set([...selection.classes, ...optionKeys]));
+      return { ...current, govt: { ...selection, classes } };
+    });
   }
 
   function addOther(track: TeachingTrack) {
@@ -277,23 +305,41 @@ export default function TeachingList({
           (group) =>
             tab === group.key && (
               <div key={group.key} className="mt-3 flex flex-col gap-3">
-                {sectionsOf(group).map((section) => (
-                  <div key={section.label ?? "main"}>
-                    <span className="text-[14px] text-ink-2">
-                      {section.label ? section.label : "Pick as many as you teach for"}
-                    </span>
-                    <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      {section.options.map((o) => (
-                        <ChipToggle
-                          key={o.key}
-                          label={o.label}
-                          selected={otherSelection(group.key as TeachingTrack).classes.includes(o.key)}
-                          onClick={() => toggleOtherClass(group.key as TeachingTrack, o.key)}
+                {group.key === "govt" && simplifiedGovt ? (
+                  <div>
+                    <span className="text-[14px] text-ink-2">Pick every one that applies</span>
+                    <div className="mt-1.5 flex flex-wrap gap-2">
+                      {GOVT_SUBGROUPS.map((subgroup) => (
+                        <CheckboxToggle
+                          key={subgroup.key}
+                          label={subgroup.label}
+                          selected={subgroup.optionKeys.every((k) =>
+                            otherSelection("govt" as TeachingTrack).classes.includes(k),
+                          )}
+                          onChange={() => toggleGovtSubgroup(subgroup.optionKeys)}
                         />
                       ))}
                     </div>
                   </div>
-                ))}
+                ) : (
+                  sectionsOf(group).map((section) => (
+                    <div key={section.label ?? "main"}>
+                      <span className="text-[14px] text-ink-2">
+                        {section.label ? section.label : "Pick as many as you teach for"}
+                      </span>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {section.options.map((o) => (
+                          <ChipToggle
+                            key={o.key}
+                            label={o.label}
+                            selected={otherSelection(group.key as TeachingTrack).classes.includes(o.key)}
+                            onClick={() => toggleOtherClass(group.key as TeachingTrack, o.key)}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  ))
+                )}
                 {!SUBJECTLESS_GROUPS.has(group.key) && (
                   <div>
                     <span className="text-[14px] text-ink-2">Subjects</span>
