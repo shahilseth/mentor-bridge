@@ -1,186 +1,199 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import AdminHeader from "@/components/AdminHeader";
+import ListingRow from "@/components/ListingRow";
+import RequestRow from "@/components/RequestRow";
+import StatTile from "@/components/StatTile";
+import Toast from "@/components/Toast";
 import { requireAdmin } from "@/lib/auth";
-import { countNewRequests, getTapCounts, listAllListings, listNewSignups } from "@/lib/data";
-import { ago, areaLabel, daysSince, isStale, levelsSummary, subjectLabel } from "@/lib/format";
-import { approveSignupAction, markVerifiedAction, rejectSignupAction, togglePublishedAction } from "./actions";
+import { countNewRequests, getTap7dCounts, getTapCounts, listAllListings, listNewSignups } from "@/lib/data";
+import { isStale } from "@/lib/format";
+import type { Listing } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
-const KIND_LABELS: Record<string, string> = { teacher: "Teacher", academy: "Academy" };
+type Tab = "requests" | "listings";
+type Status = "all" | "published" | "draft" | "verified" | "stale";
+const STATUSES: Status[] = ["all", "published", "draft", "verified", "stale"];
+const STATUS_LABELS: Record<Status, string> = {
+  all: "All",
+  published: "Published",
+  draft: "Draft",
+  verified: "Verified",
+  stale: "Stale",
+};
 
-export default async function AdminDashboard() {
+function pick(value: string | string[] | undefined): string | undefined {
+  return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
+function matchesStatus(listing: Listing, status: Status): boolean {
+  if (status === "all") return true;
+  if (status === "published") return listing.published;
+  if (status === "draft") return !listing.published;
+  if (status === "verified") return listing.last_verified_at !== null && !isStale(listing.last_verified_at);
+  return isStale(listing.last_verified_at);
+}
+
+export default async function AdminDashboard({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   await requireAdmin();
+  const params = await searchParams;
 
-  const [allListings, tapCounts, newRequestCount, newSignups] = await Promise.all([
+  const [allListings, tapCounts, tap7d, newRequestCount, newSignups] = await Promise.all([
     listAllListings(),
     getTapCounts(),
+    getTap7dCounts(),
     countNewRequests(),
     listNewSignups(),
   ]);
-  const tapsByListing = new Map(tapCounts.map((t) => [t.listing_id, t]));
 
-  // "New sign-ups" (below) is where an unreviewed /join sign-up lives; keep it out of the
-  // main Listings table too, so it isn't shown twice with no Approve/Reject there.
+  // "Requests" tab (below) is where an unreviewed /join sign-up lives; keep it out of the
+  // Listings tab too, so it isn't shown twice with no Approve/Reject there.
   const newSignupIds = new Set(newSignups.map((l) => l.id));
   const listings = allListings.filter((l) => !newSignupIds.has(l.id));
 
-  const liveCount = listings.filter((l) => l.published).length;
-  const hiddenCount = listings.length - liveCount;
+  const pendingCount = newSignups.length;
+  const publishedCount = listings.filter((l) => l.published).length;
   const staleCount = listings.filter((l) => isStale(l.last_verified_at)).length;
+  const taps7dTotal = Object.values(tap7d).reduce((sum, t) => sum + t.whatsapp + t.call, 0);
+
+  const requestedTab = pick(params.tab);
+  const tab: Tab =
+    requestedTab === "listings" || requestedTab === "requests" ? requestedTab : pendingCount > 0 ? "requests" : "listings";
+  const statusParam = pick(params.status);
+  const status: Status = STATUSES.includes(statusParam as Status) ? (statusParam as Status) : "all";
+  const rawQ = pick(params.q)?.replace(/[^a-zA-Z0-9 ]/g, "").trim() ?? "";
+  const q = rawQ.toLowerCase();
+
+  const filteredListings = listings
+    .filter((l) => matchesStatus(l, status))
+    .filter((l) => (q ? `${l.name} ${l.phone} ${l.ref_code}`.toLowerCase().includes(q) : true));
+
+  const tapsByListing = new Map(tapCounts.map((t) => [t.listing_id, t]));
+
+  // Preserved on every row action's redirect, so Approve/Reject/Publish/Verify don't lose the
+  // admin's place (CR6) — e.g. acting from the Stale tab lands back on the Stale tab.
+  const returnParams = new URLSearchParams();
+  returnParams.set("tab", tab);
+  if (status !== "all") returnParams.set("status", status);
+  if (rawQ) returnParams.set("q", rawQ);
+  const returnTo = returnParams.toString();
+
+  function tabHref(t: Tab): string {
+    return `/admin?tab=${t}`;
+  }
+  const staleHref = "/admin?tab=listings&status=stale";
+  const isStaleTab = tab === "listings" && status === "stale";
+  const isListingsTab = tab === "listings" && !isStaleTab;
 
   return (
-    <div>
-      <AdminHeader />
-      <div className="mx-auto max-w-[42rem] px-4 py-6">
-        <div className="flex items-center justify-between">
-          <h1 className="text-[22px] font-bold text-ink">Listings</h1>
-          <Link
-            href="/admin/new"
-            className="flex h-11 items-center rounded-md bg-gradient-to-b from-blue-600 to-blue-700 px-4 text-[15px] font-bold text-white shadow-btn"
-          >
-            New listing
-          </Link>
+    <div className="pb-[84px] md:pb-6">
+      <AdminHeader newRequestCount={newRequestCount} />
+      <Toast code={pick(params.msg)} />
+
+      <div className="mx-auto max-w-[48rem] px-4 py-5">
+        <h1 className="sr-only">Admin dashboard</h1>
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <StatTile label="Pending requests" value={pendingCount} href={tabHref("requests")} prominent={pendingCount > 0} />
+          <StatTile label="Published" value={publishedCount} href="/admin?tab=listings&status=published" />
+          <StatTile label="Taps (7d)" value={taps7dTotal} href={tabHref("listings")} />
+          <StatTile label="Stale listings" value={staleCount} href={staleHref} />
         </div>
-        <p className="mt-2 text-[15px] text-ink-2">
-          {liveCount} live, {hiddenCount} hidden, {staleCount} need re-confirming, {newRequestCount} new{" "}
-          {newRequestCount === 1 ? "request" : "requests"}
-        </p>
 
-        {newSignups.length > 0 && (
-          <div className="mt-4">
-            <h2 className="text-[17px] font-bold text-ink">New sign-ups</h2>
-            <div className="mt-2 flex flex-col gap-3">
-              {newSignups.map((listing) => (
-                <div key={listing.id} className="rounded-lg border border-line bg-white p-4 shadow-card">
-                  <p className="font-semibold text-ink">{listing.name}</p>
-                  <p className="mt-1 text-[14px] text-ink-2">
-                    {KIND_LABELS[listing.kind]}, {areaLabel(listing.area, listing.area_other)}. Ref {listing.ref_code}.
-                  </p>
-                  {listing.classes.length > 0 && (
-                    <p className="mt-1 text-[14px] text-ink-2">{levelsSummary(listing.classes)}</p>
-                  )}
-                  {listing.subjects.length > 0 && (
-                    <p className="mt-1 text-[14px] text-ink-2">{listing.subjects.map(subjectLabel).join(", ")}</p>
-                  )}
-                  <p className="mt-1 text-[14px] text-ink-2">{listing.phone}</p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Link
-                      href={`/admin/${listing.id}`}
-                      className="flex h-10 items-center rounded-md border-[1.5px] border-line bg-white px-3 text-[14px] font-semibold text-blue-700"
-                    >
-                      View details
-                    </Link>
-                    <form action={approveSignupAction.bind(null, listing.id)}>
-                      <button
-                        type="submit"
-                        className="h-10 rounded-md bg-gradient-to-b from-blue-600 to-blue-700 px-3 text-[14px] font-bold text-white shadow-btn"
-                      >
-                        Approve
-                      </button>
-                    </form>
-                    <form action={rejectSignupAction.bind(null, listing.id)}>
-                      <button
-                        type="submit"
-                        className="h-10 rounded-md border-[1.5px] border-danger bg-white px-3 text-[14px] font-semibold text-danger"
-                      >
-                        Reject
-                      </button>
-                    </form>
-                  </div>
-                </div>
-              ))}
+        <nav aria-label="Admin sections" className="mt-5 flex gap-5 border-b border-line text-[15px] font-semibold">
+          <Link
+            href={tabHref("requests")}
+            aria-current={tab === "requests" ? "page" : undefined}
+            className={`-mb-px border-b-2 pb-2 ${tab === "requests" ? "border-blue-700 text-blue-700" : "border-transparent text-ink-2"}`}
+          >
+            Requests{pendingCount > 0 ? ` (${pendingCount})` : ""}
+          </Link>
+          <Link
+            href={tabHref("listings")}
+            aria-current={isListingsTab ? "page" : undefined}
+            className={`-mb-px border-b-2 pb-2 ${isListingsTab ? "border-blue-700 text-blue-700" : "border-transparent text-ink-2"}`}
+          >
+            Listings
+          </Link>
+          <Link
+            href={staleHref}
+            aria-current={isStaleTab ? "page" : undefined}
+            className={`-mb-px border-b-2 pb-2 ${isStaleTab ? "border-blue-700 text-blue-700" : "border-transparent text-ink-2"}`}
+          >
+            Stale
+          </Link>
+        </nav>
+
+        <div className="mt-4">
+          {tab === "requests" ? (
+            <div className="flex flex-col gap-3">
+              {newSignups.length === 0 ? (
+                <p className="rounded-lg border border-line bg-white p-6 text-center text-[15px] text-ink-2">
+                  No pending requests.
+                </p>
+              ) : (
+                newSignups.map((listing) => <RequestRow key={listing.id} listing={listing} returnTo={returnTo} />)
+              )}
             </div>
-          </div>
-        )}
-
-        <div className="mt-4 flex flex-col gap-3">
-          {listings.length === 0 ? (
-            <p className="rounded-lg border border-line bg-white p-6 text-center text-[15px] text-ink-2">
-              No listings yet.
-            </p>
           ) : (
-            listings.map((listing) => {
-              const taps = tapsByListing.get(listing.id);
-              const stale = isStale(listing.last_verified_at);
+            <div>
+              <form method="get" className="flex flex-col gap-3 sm:flex-row">
+                <input type="hidden" name="tab" value="listings" />
+                <label className="flex-1">
+                  <span className="sr-only">Search by name, phone or ref code</span>
+                  <input
+                    type="text"
+                    name="q"
+                    defaultValue={rawQ}
+                    placeholder="Search name, phone or ref code"
+                    className="h-11 w-full rounded-md border-[1.5px] border-line bg-white px-3 text-[15px] text-ink focus:border-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-600/15"
+                  />
+                </label>
+                <label>
+                  <span className="sr-only">Status</span>
+                  <select
+                    name="status"
+                    defaultValue={status}
+                    className="h-11 w-full rounded-md border-[1.5px] border-line bg-white px-3 text-[15px] text-ink focus:border-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-600/15 sm:w-auto"
+                  >
+                    {STATUSES.map((s) => (
+                      <option key={s} value={s}>
+                        {STATUS_LABELS[s]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="submit"
+                  className="h-11 rounded-md border-[1.5px] border-line bg-white px-4 text-[14px] font-semibold text-blue-700"
+                >
+                  Filter
+                </button>
+              </form>
 
-              return (
-                <div key={listing.id} className="rounded-lg border border-line bg-white p-4 shadow-card">
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-ink">{listing.name}</span>
-                    <span
-                      className={`rounded-sm px-2 py-0.5 text-[13px] font-semibold ${
-                        listing.published
-                          ? "bg-tint text-blue-700"
-                          : "border border-line bg-white text-ink-2"
-                      }`}
-                    >
-                      {listing.published ? "Live" : "Hidden"}
-                    </span>
-                  </div>
-
-                  <p className="mt-1 text-[14px] text-ink-2">
-                    Ref {listing.ref_code}.{" "}
-                    {listing.last_verified_at === null ? (
-                      <span className="text-amber">Never confirmed</span>
-                    ) : stale ? (
-                      <span className="text-amber">
-                        Not confirmed for {daysSince(listing.last_verified_at)} days
-                      </span>
-                    ) : (
-                      `Confirmed ${ago(listing.last_verified_at)}`
-                    )}
+              <div className="mt-4 rounded-lg border border-line bg-white px-4 shadow-card">
+                {filteredListings.length === 0 ? (
+                  <p className="py-6 text-center text-[15px] text-ink-2">
+                    {listings.length === 0 ? "No listings yet." : "No listings match these filters."}
                   </p>
-
-                  <p className="mt-1 text-[14px] text-ink-2 tabular-nums">
-                    WhatsApp {taps?.whatsapp_30d ?? 0}, calls {taps?.call_30d ?? 0} in last 30 days (
-                    {taps?.whatsapp_total ?? 0}, {taps?.call_total ?? 0} total)
-                  </p>
-
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Link
-                      href={`/admin/${listing.id}`}
-                      className="flex h-10 items-center rounded-md border-[1.5px] border-line bg-white px-3 text-[14px] font-semibold text-blue-700"
-                    >
-                      Edit
-                    </Link>
-                    <form action={markVerifiedAction.bind(null, listing.id)}>
-                      <button
-                        type="submit"
-                        className="h-10 rounded-md border-[1.5px] border-line bg-white px-3 text-[14px] font-semibold text-blue-700"
-                      >
-                        Mark verified today
-                      </button>
-                    </form>
-                    <form action={togglePublishedAction.bind(null, listing.id)}>
-                      <button
-                        type="submit"
-                        className={`h-10 rounded-md border-[1.5px] px-3 text-[14px] font-semibold ${
-                          listing.published ? "border-danger bg-white text-danger" : "border-line bg-white text-blue-700"
-                        }`}
-                      >
-                        {listing.published ? "Unpublish" : "Publish"}
-                      </button>
-                    </form>
-                    <a
-                      href={`/api/qr/${listing.slug}`}
-                      className="flex h-10 items-center rounded-md border-[1.5px] border-line bg-white px-3 text-[14px] font-semibold text-blue-700"
-                    >
-                      Download QR
-                    </a>
-                    <a
-                      href={`/t/${listing.slug}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex h-10 items-center rounded-md border-[1.5px] border-line bg-white px-3 text-[14px] font-semibold text-blue-700"
-                    >
-                      View page
-                    </a>
-                  </div>
-                </div>
-              );
-            })
+                ) : (
+                  filteredListings.map((listing) => (
+                    <ListingRow
+                      key={listing.id}
+                      listing={listing}
+                      taps={tapsByListing.get(listing.id)}
+                      tap7d={tap7d[listing.id]}
+                      returnTo={returnTo}
+                    />
+                  ))
+                )}
+              </div>
+            </div>
           )}
         </div>
       </div>

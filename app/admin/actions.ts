@@ -21,6 +21,17 @@ import { parseListingFormData, validateListingInput } from "@/lib/validation";
 
 const REQUEST_STATUSES: RequestStatus[] = ["new", "contacted", "matched", "closed"];
 
+/**
+ * CR6: sends the admin back to the tab/filter they were on (not always plain `/admin`) with a
+ * short inline success message instead of an `alert()` — `returnTo` is the current page's own
+ * query string (e.g. `tab=listings&status=stale`), built server-side where each row is rendered.
+ */
+function backWithMessage(returnTo: string, msg: string): string {
+  const params = new URLSearchParams(returnTo);
+  params.set("msg", msg);
+  return `/admin?${params.toString()}`;
+}
+
 export async function loginAction(formData: FormData): Promise<void> {
   const password = formData.get("password");
   const ok = typeof password === "string" && (await logIn(password));
@@ -134,15 +145,15 @@ export async function updateListingAction(
   redirect(`/admin/${id}`);
 }
 
-/** Bound with the listing id (app_flow.md A2: "Mark verified today"). */
-export async function markVerifiedAction(id: string): Promise<void> {
+/** Bound with the listing id and the admin's current tab/filter (app_flow.md A2: "Mark verified today"). */
+export async function markVerifiedAction(id: string, returnTo: string): Promise<void> {
   await requireAdmin();
   await updateListing(id, { last_verified_at: new Date().toISOString() });
-  redirect("/admin");
+  redirect(backWithMessage(returnTo, "verified"));
 }
 
-/** Bound with the listing id (app_flow.md A2: "Publish/Unpublish"). */
-export async function togglePublishedAction(id: string): Promise<void> {
+/** Bound with the listing id and the admin's current tab/filter (app_flow.md A2: "Publish/Unpublish"). */
+export async function togglePublishedAction(id: string, returnTo: string): Promise<void> {
   await requireAdmin();
 
   const listing = await getListingById(id);
@@ -157,7 +168,7 @@ export async function togglePublishedAction(id: string): Promise<void> {
   }
 
   await updateListing(id, { published: !listing.published });
-  redirect("/admin");
+  redirect(backWithMessage(returnTo, listing.published ? "unpublished" : "published"));
 }
 
 /** Bound with the request id (app_flow.md A5: "change status"). */
@@ -189,11 +200,11 @@ export async function approveSignupAction(id: string): Promise<void> {
   redirect(`/admin/${id}?editToken=${token}`);
 }
 
-/** Bound with the listing id (app_flow.md A2 "New sign-ups": Reject). Stays unpublished; marks rejected_at so it stops reappearing (migration 0004). */
-export async function rejectSignupAction(id: string): Promise<void> {
+/** Bound with the listing id and the admin's current tab/filter (app_flow.md A2 "New sign-ups": Reject). Stays unpublished; marks rejected_at so it stops reappearing (migration 0004). */
+export async function rejectSignupAction(id: string, returnTo: string): Promise<void> {
   await requireAdmin();
   await updateListing(id, { rejected_at: new Date().toISOString() });
-  redirect("/admin");
+  redirect(backWithMessage(returnTo, "rejected"));
 }
 
 /** Bound with the request id (app_flow.md A5: admin ticks this after confirming with the parent directly). */

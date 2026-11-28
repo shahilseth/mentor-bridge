@@ -466,3 +466,39 @@ export async function getTapCounts(): Promise<TapCounts[]> {
   if (error) throw error;
   return (data ?? []) as TapCounts[];
 }
+
+export type Tap7dCounts = Record<string, { whatsapp: number; call: number }>;
+
+/**
+ * CR6: 7-day WhatsApp+Call tap counts per listing, for the dashboard's "Taps (7d)" stat and
+ * per-row figures. `listing_tap_counts` (schema.md) only has 30d/total columns — rather than a
+ * migration to add a 7d one, this reads the raw `taps` table directly and de-dupes in JS the
+ * same way that view's SQL does (same listing + channel + visitor + calendar day counts once).
+ */
+export async function getTap7dCounts(): Promise<Tap7dCounts> {
+  const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const { data, error } = await getClient()
+    .from("taps")
+    .select("id, listing_id, channel, visitor, created_at")
+    .gte("created_at", since);
+  if (error) throw error;
+
+  const seen = new Set<string>();
+  const counts: Tap7dCounts = {};
+  for (const row of (data ?? []) as {
+    id: number;
+    listing_id: string;
+    channel: Channel;
+    visitor: string | null;
+    created_at: string;
+  }[]) {
+    const day = new Date(row.created_at).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+    const dedupeKey = `${row.listing_id}|${row.channel}|${row.visitor ?? `row:${row.id}`}|${day}`;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+    const entry = counts[row.listing_id] ?? { whatsapp: 0, call: 0 };
+    entry[row.channel] += 1;
+    counts[row.listing_id] = entry;
+  }
+  return counts;
+}

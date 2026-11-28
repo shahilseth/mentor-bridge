@@ -266,11 +266,14 @@ Info box at top: "Last step. Tap the button to send this to us on WhatsApp. This
 `tint` bg, `blue-700` text, 13px/600, `radius-sm` (8px), 4px 10px. Removable variant (forms) adds "×" button with `aria-label="Remove Maths"`.
 
 ### Admin
-Same tokens; denser.
-- Dashboard: 3 stat tiles in a row (white cards, 18px radius): "Live listings", "New sign-ups", "New requests"; number 28px/800 `ink`, label 13px `ink-3`. Tiles link to their lists. No other stat styling.
-- Lists: one card per item. Status badges as pills: Live (`tint`/`blue-700`), Hidden (white, `line` border, `ink-2`), New (`blue-700` bg, white), Stale (`amber-tint`/`amber`), Rejected (white, `danger` border, `danger`).
-- Tap numbers: "WhatsApp 12 · Calls 4 in 30 days" tabular, `ink-2`.
-- Row actions as secondary buttons (40px tall in admin), wrapping.
+Same tokens; denser. Mobile-first (320/390px), extra width on desktop widens the grid, not the type.
+- Dashboard (CR6): 4 compact stat tiles in a 2×2 grid at 320–390px, a single row from ~560px up (white cards, 18px radius): "Pending requests", "Published", "Taps (7d)", "Stale". Number 28px/800 `ink`, label 13px `ink-3`. Each tile links to its filtered view. "Pending requests" gets the "New" treatment below (`blue-700` bg, white number) instead of a white card when > 0 — the one tile allowed to look different, since it's the one that needs attention first.
+- Tabs (CR6): real links with `?tab=`, so they work with JS off — Requests (default when any are pending) · Listings · Stale. Current tab: `blue-700` text + 2px `blue-700` underline; others `ink-2`. "Stale" is a shortcut into Listings pre-filtered to the Stale status, not a separate list.
+- Search + status filter (Listings tab, CR6): a GET form — text box (name/phone/ref code) + a status `<select>` (All/Published/Draft/Verified/Stale), same input style as §3's form inputs, denser (44px tall).
+- Lists: one ruled row per item (not a card grid — denser than the public listing cards). Status badges as pills: Published (`tint`/`blue-700`), Draft (white, `line` border, `ink-2`), Verified (`tint`/`blue-700`, same meaning as §6's "Details confirmed" pill — a listing can be both Published and Verified, shown as two separate pills), Stale (`amber-tint`/`amber`), New sign-up / Pending (`blue-700` bg, white), Rejected (white, `danger` border, `danger`).
+- Tap numbers: "WA 12 · Call 3 (7d)" tabular `ink-2`, with the existing all-time/30d totals alongside, same tabular style.
+- Row action menu (CR6): a native `<details>`/`<summary>` disclosure (works with JS off) labelled "Actions", opening a stack of secondary 44px buttons/links below the row — Edit · View public page · Poster / Send poster · Publish/Unpublish · Mark verified.
+- Requests tab rows: name, phone, subjects/classes summary, area, "submitted 2 days ago" (`ink-3`); Approve (primary) · Edit (secondary) · Reject (secondary, `danger` border) — Reject asks for confirmation first.
 - Toggles (publish): 44×26px track, `tint-2` off / `blue-700` on, white 20px thumb; always paired with a visible text label.
 
 ### Toast
